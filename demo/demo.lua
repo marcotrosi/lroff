@@ -1,0 +1,346 @@
+l = require "lroff"
+
+local d = l.new() -- create a new document
+
+d:title "My First LRoff Document" -- set the document title
+
+d:author "Marco Trosi" -- add the authors name
+
+d:institution "School of Lazyness" -- add an institution
+
+d:abstract("This is the abstract text that gives a short content description.", true) -- add abstract text, do not add ABSTRACT heading
+
+d:heading1 "Paragraphs" -- add level 1 heading
+
+d:heading2 "No Indentation Paragraph"
+
+d:paragraph [[sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed
+diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata
+sanctus est Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod
+tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores
+et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.]]
+
+d:heading2 "First Line Indentation Paragraph"
+
+d:fparagraph [[sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed
+diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata
+sanctus est Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod
+tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores
+et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.]]
+
+d:heading2 "Hanging Indentation Paragraph"
+
+d:hparagraph [[sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed
+diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata
+sanctus est Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod
+tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores
+et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.]]
+
+d:heading1 "Quotes"
+
+d:quote [[sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed
+diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata
+sanctus est Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod
+tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores
+et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.]]
+
+d:qparagraph [[sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed
+diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata
+sanctus est Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod
+tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores
+et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.]]
+
+d:newpage()
+
+d:heading1 "Lists"
+
+d:heading2 "Lists with given Marker"
+
+d:list
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading2 "Bullet List"
+
+d:blist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading2 "Hyphen List"
+
+d:hlist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading2 "Numbered Lists"
+
+d:heading3 "Single-Level Numbered Lists"
+
+d:nlist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading3 "Multi-Level Numbered Lists"
+
+d:Nlist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading2 "Alphabetic Lists"
+
+d:heading3 "Lower Case Alphabetic Lists"
+
+d:alist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading3 "Upper Case Alphabetic Lists"
+
+d:Alist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading2 "Roman Number Lists"
+
+d:heading3 "Lower Case Roman Number Lists"
+
+d:rlist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading3 "Upper Case Roman Number Lists"
+
+d:Rlist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading2 "Number Lists wit parentheses"
+
+d:heading3 "Number Lists"
+
+d:dlist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+d:heading3 "Upper Case Roman Number Lists"
+
+d:Dlist
+{
+   "one", "two",
+   {
+      "three one",
+      "three two",
+      {
+         "abc",
+         "def",
+         "ghi",
+      },
+      "eins",
+   }
+}
+
+
+d:heading2 "Source Code"
+
+d:code
+[[
+function printHelloWorld()
+   print("hello world")
+ end]]
+
+d:heading2 "Images"
+
+d:image("helloworld.eps", {width="3i", align="3cm"})
+
+d:heading2 "Math"
+
+d:math [[s = sqrt { { sum from i=1 to N ( x sub i - x bar ) sup 2 } over { N - 1 } }]]
+
+d:heading2 "Tables"
+
+d:table
+{
+   { "row1 col1" , "row1 col2" , "row1 col3" } , 
+   { "row2 col1" , "row2 col2" , "row2 col3" } , 
+   { "row3 col1" , "row3 col2" , "row3 col3" } , 
+}
+
+d:heading2 "Text Formatting"
+
+d:paragraph [[new paragraph !bo(bold text) and !it(italic text) but also !bi(bold italic text), and some crazy !ul(underlined) text
+and even !mo(mono font) text, and not to mentioned the almost magic !bx(boxed text), bonkers. 2!sp(3) and foo!sb(bar), and like in
+Alice in Wonderland the text can become !l1(bigger) and !l2(bigger) and !l3(bigger), or !s1(smaller)]]
+
+d:bold "bold text"               -- !bo()
+d:italic "italic text"           -- !it()
+d:bolditalic "bolditalic text"   -- !bi()
+d:underline "underlinded text"   -- !ul()
+d:mono "monofont text"           -- !mo()
+d:boxed "boxed text"             -- !bx()
+d:larger "larger text"           -- !lx() -> x=1-9
+d:smaller "smaller text"         -- !sx() -> x=1-9
+d:super "superscript"            -- !sp()
+d:sub "subscript"                -- !sb()
+
+d:heading2 "Colors"
+d:heading3 "Defining Colors"
+d:defcolor("red", "#FF0000")
+d:defcolor("green", {0, 1, 0})
+d:defcolor("blue", "#0000FF")
+
+-- d:text "\n.gcolor red\nfoobar\n.gcolor\n"
+
+d:heading3 "Using Defined Colors"
+d:paragraph "a very"
+d:setcolor "red"
+d:text "red"
+d:nocolor()
+d:text "red and a very"
+d:setcolor("green", "green")
+d:text "green"
+
+d:paragraph [[some text may have colored words like #pink(!bo(RED)) !bo(#120(GREEN)) #blue(BLUE).]] -- TODO fix newline issue
+
+d:heading2 "Drawings"
+d:text [[
+.PS
+box "box";
+move;
+line "line" "";
+move;
+arrow "arrow" "";
+move;
+circle "circle";
+box width 1 height 1 shaded "fuchsia";
+move;
+ellipse "ellipse";
+move;
+arc; down; move; "arc"
+.PE
+]]
+
+d:heading2 "Graphs"
+
+d:text [[
+.G1
+frame ht 1 wid 3
+draw solid
+pi = atan2(0,-1)
+for i from 0 to 2* pi by .1 do { next at i, sin(i); }
+.G2
+]]
+
+d:render() -- create PDF
+
+os.exit(0)
+
