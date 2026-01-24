@@ -2,6 +2,10 @@
 
 A simple Lua lib to create PDFs using `groff -ms`.
 
+## Dependencies
+
+- groff
+- grap
 
 ## Background
 

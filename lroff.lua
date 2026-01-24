@@ -1,3 +1,5 @@
+#!/usr/bin/env lua
+
 local lroff = {}
 local funcs = {}
 local color =
@@ -516,7 +518,6 @@ function funcs.render(t) -- <<<
    end
    TmpFile_h:close()
 
-   -- local Call = string.format('groff -Tpdf -ms /tmp/lroff_file > "%s"', t.Config.output) -- TODO should I use groff or pdfroff?
    local Call = string.format('pdfroff -e -t -p -G -ms --pdf-output="%s" "%s"', t.Config.output, t.Config.tmpfile) -- TODO check if it makes more sense to add -e -t only when eqn and tbl is really needed
    local status,code,signal,stdout,stderr = run(Call) -- TODO add run as supporting function
 end -- >>>
