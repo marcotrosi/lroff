@@ -76,8 +76,8 @@ Here is a little demo document to showcase some of the features.
 | 🟢⚪️⚪️  | `mono()` or in-text as `!mo()`                     | `.CW`                      | Monofont                                                                                                      |
 | 🟢⚪️⚪️  | `underline()` or in-text as `!ul()`                | `.UL`                      | Underline                                                                                                     |
 | 🟢⚪️⚪️  | `boxed()` or in-text as `!bx()`                    | `.BX`                      | Boxed                                                                                                         |
-| 🟢⚪️⚪️  | `larger()` or in-text as `!lx()`                   | `.LG`                      | Larger                                                                                                        |
-| 🟢⚪️⚪️  | `smaller()` or in-text as `!sx()`                  | `.SM`                      | Smaller                                                                                                       |
+| 🟢⚪️⚪️  | `larger(s, t)` or in-text as `!l1(), !l2(), !l3()` | `.LG`                      | Larger                                                                                                        |
+| 🟢⚪️⚪️  | `smaller(s, t)` or in-text as `!s1(), !s2(), !s3()`| `.SM`                      | Smaller                                                                                                       |
 | 🟢⚪️⚪️  | `super()` or in-text as `!sp()`                    | `\*[{] \*[}]`              | Superscript                                                                                                   |
 | 🟢⚪️⚪️  | `sub()` or in-text as `!sb()`                      | `\*[<] \*[>]`              | Subscript                                                                                                     |
 | 🟢⚪️⚪️  | `normal()`                                         | `.NL`                      | Normal                                                                                                        |
