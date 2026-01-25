@@ -2,6 +2,8 @@ l = require "lroff"
 
 local d = l.new() -- create a new document
 
+d:date()
+
 d:title "My First LRoff Document" -- set the document title
 
 d:author "Marco Trosi" -- add the authors name
@@ -339,6 +341,8 @@ pi = atan2(0,-1)
 for i from 0 to 2* pi by .1 do { next at i, sin(i); }
 .G2
 ]]
+
+d:subheading "Annex"
 
 d:render() -- create PDF
 

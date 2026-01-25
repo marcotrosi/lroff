@@ -187,6 +187,27 @@ function funcs.author(t, s) -- <<<
    table.insert(t.Lines, string.format("\n.AU\n%s\n", s))
 end -- >>>
 
+-- function funcs.p1(t) -- <<<
+--    table.insert(t.Lines, "\n.P1\n")
+-- end -- >>>
+
+function funcs.date(t, s) -- <<<
+   if s then
+      table.insert(t.Lines, string.format('\n.DA "%s"\n', s))
+   else
+      table.insert(t.Lines, "\n.DA\n")
+   end
+end -- >>>
+
+function funcs.setdate(t, s) -- <<<
+   if s then
+      table.insert(t.Lines, string.format('\n.ND "%s"\n', s))
+   else
+      table.insert(t.Lines, "\n.ND\n")
+   end
+   -- insert with \\*(DY
+end -- >>>
+
 function funcs.institution(t, s) -- <<<
    table.insert(t.Lines, string.format("\n.AI\n%s\n", s))
 end -- >>>
@@ -197,6 +218,10 @@ end -- >>>
 
 function funcs.heading(t, s, level) -- <<<
    table.insert(t.Lines, string.format("\n.NH %s\n%s\n", level and level or "", s))
+end -- >>>
+
+function funcs.subheading(t, s) -- <<<
+   table.insert(t.Lines, string.format("\n.SH\n%s\n", s))
 end -- >>>
 
 -- heading functions for each level for convenience <<<

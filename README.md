@@ -68,14 +68,14 @@ os.exit(0)
 | 🟢⚪️⚪️  | `text(s)`                                          | `any text`                 | For any text, or as raw roff text when a command you need is not yet implemented to write actual groff-ms code|
 | 🟢⚪️⚪️  | `report(s)`                                        | `.RP [no]`                 |                                                                                                               |
 | ⚪️⚪️🔴  |                                                    | `.P1`                      |                                                                                                               |
-| ⚪️⚪️🔴  |                                                    | `.DA [xxx]`                |                                                                                                               |
-| ⚪️⚪️🔴  |                                                    | `.ND [xxx]`                |                                                                                                               |
+| 🟢⚪️⚪️  | `date([s])`                                        | `.DA`                      | Print date                                                                                                    |
+| 🟢⚪️⚪️  | `setdate([s])`                                     | `.ND`                      | Set date but do not print, use `\\*(DY` to insert it                                                          |
 | 🟢⚪️⚪️  | `title(title_s)`                                   | `.TL`                      | Document title                                                                                                |
 | 🟢⚪️⚪️  | `author(author_s)`                                 | `.AU`                      | Author name                                                                                                   |
 | 🟢⚪️⚪️  | `institution(institution_s)`                       | `.AI`                      | Institution name                                                                                              |
 | 🟢⚪️⚪️  | `abstract(abstract_s [, suppress_heading_b])`      | `.AB [no] / .AE`           | Abstract text, optionally do not add abstract header                                                          |
 | 🟢⚪️⚪️  | `heading(heading_s, level_n),heading1-9(heading_s)`| `.NH`                      | Heading                                                                                                       |
-| ⚪️⚪️🔴  |                                                    | `.SH`                      |                                                                                                               |
+| 🟢⚪️⚪️  | `subheading(subheading_s)                          | `.SH`                      | Subheading, like heading but without numbering                                                                |
 | 🟢⚪️⚪️  | `paragraph(text_s)`                                | `.LP`                      | Paragraph text, without indentation                                                                           |
 | 🟢⚪️⚪️  | `fparagraph(text_s)`                               | `.PP`                      | Paragraph text, first line indentation                                                                        |
 | 🟢⚪️⚪️  | `hparagraph(text_s)`                               | `.XP`                      | Paragraph text, hanging indentation                                                                           |
