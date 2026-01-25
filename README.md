@@ -24,9 +24,35 @@ tables - but not too much, you still have to know some _roff_. Also you can
 generate multiple documents and using _Lua tables_ for tables and lists is also easier.
 
 
-## Demo
+## Hello World Demo
 
-Here is a little demo document to showcase some of the features.
+Here is a little _hello world_ document.
+
+```
+l = require "lroff"
+
+local d = l.new() -- create a new document
+
+d:title "Hello World" -- set the document title
+
+d:author "Name Family" -- add the authors name
+
+d:institution "My Institution" -- add an institution
+
+d:abstract("My abstract.", true) -- add abstract text, do not add ABSTRACT heading
+
+d:heading1 "First Heading" -- add level 1 heading
+
+d:paragraph [[sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed
+diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata
+sanctus est Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod
+tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores
+et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.]]
+
+d:render() -- create PDF
+
+os.exit(0)
+```
 
 
 ## Functions Overview
