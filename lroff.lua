@@ -2,7 +2,8 @@
 
 local lroff = {}
 local funcs = {}
-local color =
+
+local color = -- <<<
 {
     ["navy"]         = "#0945BC",
     ["ocean"]        = "#105CFB",
@@ -79,7 +80,7 @@ local color =
     ["110"]          = "#7F7F00",
     ["011"]          = "#007F7F",
     ["grey"]         = "#7F7F7F",
-}
+} -- >>>
 
 function funcs.bold(t, s, post, pre) -- <<<
    table.insert(t.Lines, string.format("\n.B %q %q %q", s or "", post or "", pre or ""))

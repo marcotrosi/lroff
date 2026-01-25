@@ -6,7 +6,7 @@ d:title "My First LRoff Document" -- set the document title
 
 d:author "Marco Trosi" -- add the authors name
 
-d:institution "School of Lazyness" -- add an institution
+d:institution "University of Computer Science" -- add an institution
 
 d:abstract("This is the abstract text that gives a short content description.", true) -- add abstract text, do not add ABSTRACT heading
 
