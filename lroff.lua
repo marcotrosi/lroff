@@ -82,6 +82,10 @@ local color = -- <<<
     ["grey"]         = "#7F7F7F",
 } -- >>>
 
+function funcs.roman(t, s, post, pre) -- <<<
+   table.insert(t.Lines, string.format("\n.R %q %q %q", s or "", post or "", pre or ""))
+end -- >>>
+
 function funcs.bold(t, s, post, pre) -- <<<
    table.insert(t.Lines, string.format("\n.B %q %q %q", s or "", post or "", pre or ""))
 end -- >>>
@@ -98,7 +102,7 @@ function funcs.mono(t, s, post, pre) -- <<<
    table.insert(t.Lines, string.format("\n.CW %q %q %q", s or "", post or "", pre or ""))
    -- .ds FAM C  for Courier
    -- .ds FAM T  for Times
-   -- see manual
+   -- TODO see manual
 end -- >>>
 
 function funcs.underline(t, s, post) -- <<<
@@ -159,7 +163,7 @@ local StyleFuncs =
 function stylize(s)
    local S = string.gsub(s, '(%s*)(!%w%w%b())(%s*)',
    function(a,b,c)
-      local f = b:sub(2,3)
+      local f = b:sub(2,3)                     --!bo(xx) -> 5,-2 get xx
       return StyleFuncs[f] and StyleFuncs[f](b:sub(5,-2)) or a..b..c
    end)
    S = string.gsub(S, '(%s*)(#%w+%b())(%s*)',
@@ -171,8 +175,27 @@ function stylize(s)
 end
 -- >>>
 
-function funcs.text(t, s) -- <<<
+-- in-text string registers <<<
+function replace(s)
+-- DY → document date
+-- MO → month
+-- YR → year
+-- DW → day of week
+-- TN → title name
+-- AN → author name               -- $(xx) -> 3,-2 get xx
+   local S = string.gsub(s, '(%s*)($%b())(%s*)',
+   function(a,b,c)
+      return a.."\\*["..b:sub(3,4).."]"..c
+   end)
+   return S
+end -- >>>
+
+function funcs.raw(t, s) -- <<<
    table.insert(t.Lines, string.format("%s", s))
+end -- >>>
+
+function funcs.text(t, s) -- <<<
+   table.insert(t.Lines, string.format("\n%s", replace(stylize(s))))
 end -- >>>
 
 function funcs.report(t, suppress) -- <<<
@@ -190,6 +213,14 @@ end -- >>>
 -- function funcs.p1(t) -- <<<
 --    table.insert(t.Lines, "\n.P1\n")
 -- end -- >>>
+
+function funcs.toc(t, r) -- <<<
+   if r then
+      table.insert(t.Lines, "\n.TC\n") -- reset to roman numbering
+   else
+      table.insert(t.Lines, "\n.PX\n")
+   end
+end -- >>>
 
 function funcs.date(t, s) -- <<<
    if s then
@@ -213,65 +244,106 @@ function funcs.institution(t, s) -- <<<
 end -- >>>
 
 function funcs.abstract(t, s, suppress) -- <<<
-   table.insert(t.Lines, string.format("\n.AB %s\n%s\n.AE\n", suppress and "no" or "", s))
+   table.insert(t.Lines, string.format("\n.AB %s\n%s\n.AE\n", suppress and "no" or "", replace(stylize(s))))
 end -- >>>
 
 function funcs.heading(t, s, level) -- <<<
-   table.insert(t.Lines, string.format("\n.NH %s\n%s\n", level and level or "", s))
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH %s\n.XN %s\n", level and level or "", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH %s\n%s\n", level and level or "", s))
+   end
+end
+
+-- heading functions for each level for convenience <<<
+function funcs.heading1(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 1\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 1\n%s\n", s))
+   end
 end -- >>>
+function funcs.heading2(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 2\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 2\n%s\n", s))
+   end
+end -- >>>
+function funcs.heading3(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 3\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 3\n%s\n", s))
+   end
+end -- >>>
+function funcs.heading4(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 4\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 4\n%s\n", s))
+   end
+end -- >>>
+function funcs.heading5(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 5\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 5\n%s\n", s))
+   end
+end -- >>>
+function funcs.heading6(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 6\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 6\n%s\n", s))
+   end
+end -- >>>
+function funcs.heading7(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 7\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 7\n%s\n", s))
+   end
+end -- >>>
+function funcs.heading8(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 8\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 8\n%s\n", s))
+   end
+end -- >>>
+function funcs.heading9(t, s) -- <<<
+   if t.Config.toc then
+      table.insert(t.Lines, string.format("\n.NH 9\n.XN %s\n", s))
+   else
+      table.insert(t.Lines, string.format("\n.NH 9\n%s\n", s))
+   end
+end -- >>>
+-- >>>
+-- >>>
 
 function funcs.subheading(t, s) -- <<<
    table.insert(t.Lines, string.format("\n.SH\n%s\n", s))
 end -- >>>
 
--- heading functions for each level for convenience <<<
-function funcs.heading1(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 1\n%s\n", s))
-end -- >>>
-function funcs.heading2(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 2\n%s\n", s))
-end -- >>>
-function funcs.heading3(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 3\n%s\n", s))
-end -- >>>
-function funcs.heading4(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 4\n%s\n", s))
-end -- >>>
-function funcs.heading5(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 5\n%s\n", s))
-end -- >>>
-function funcs.heading6(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 6\n%s\n", s))
-end -- >>>
-function funcs.heading7(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 7\n%s\n", s))
-end -- >>>
-function funcs.heading8(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 8\n%s\n", s))
-end -- >>>
-function funcs.heading9(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.NH 9\n%s\n", s))
-end -- >>>
--- >>>
-
 function funcs.paragraph(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.LP\n%s", stylize(s) or "")) -- no indentation
+   table.insert(t.Lines, string.format("\n.LP\n%s", replace(stylize(s)) or "")) -- no indentation
 end -- >>>
 
 function funcs.fparagraph(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.PP\n%s", s or "")) -- first line indentation
+   table.insert(t.Lines, string.format("\n.PP\n%s", replace(stylize(s)) or "")) -- first line indentation
 end -- >>>
 
 function funcs.hparagraph(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.XP\n%s", s or "")) -- hanging indentation
+   table.insert(t.Lines, string.format("\n.XP\n%s", replace(stylize(s)) or "")) -- hanging indentation
 end -- >>>
 
 function funcs.quote(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.QP\n%s", s or "")) -- quote, left and right indentation
+   table.insert(t.Lines, string.format("\n.QP\n%s", replace(stylize(s)) or "")) -- quote, left and right indentation
 end -- >>>
 
 function funcs.qparagraph(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.QS\n%s\n.QE\n", s or "")) -- quote, left and right indentation, allows further structure
+   table.insert(t.Lines, string.format("\n.QS\n%s\n.QE\n", replace(stylize(s)) or "")) -- quote, left and right indentation, allows further structure
 end -- >>>
 
 function list_helper(t, list, marker, level) -- <<<
@@ -531,6 +603,10 @@ end -- >>>
 
 function funcs.render(t) -- <<<
 
+   if t.Config.toc then
+      table.insert(t.Lines, "\n.TC\n")
+   end
+
    local TmpFile_h = io.open(t.Config.tmpfile, "w")
 
    if not TmpFile_h then
@@ -556,6 +632,7 @@ function lroff.new(cfg) -- <<<
    Doc.Config.format  = Cfg.format  or "pdf"
    Doc.Config.output  = Cfg.output  or "output." .. Doc.Config.format
    Doc.Config.tmpfile = Cfg.tmpfile or "/tmp/l.roff" -- TODO ??? should I use os.getenv('TMP') ???
+   Doc.Config.toc     = Cfg.toc     or false
 
    Doc.__index = funcs
 

@@ -1,8 +1,8 @@
 l = require "lroff"
 
-local d = l.new() -- create a new document
+local d = l.new({toc=true}) -- create a new document
 
-d:date()
+d:setdate()
 
 d:title "My First LRoff Document" -- set the document title
 
@@ -305,16 +305,16 @@ d:defcolor("blue", "#0000FF")
 d:heading3 "Using Defined Colors"
 d:paragraph "a very"
 d:setcolor "red"
-d:text "red"
+d:raw "red"
 d:nocolor()
-d:text "red and a very"
+d:raw "red and a very"
 d:setcolor("green", "green")
-d:text "green"
+d:raw "green"
 
 d:paragraph [[some text may have colored words like #pink(!bo(RED)) !bo(#120(GREEN)) #blue(BLUE).]] -- TODO fix newline issue
 
 d:heading2 "Drawings"
-d:text [[
+d:raw [[
 .PS
 box "box";
 move;
@@ -333,7 +333,7 @@ arc; down; move; "arc"
 
 d:heading2 "Graphs"
 
-d:text [[
+d:raw [[
 .G1
 frame ht 1 wid 3
 draw solid
@@ -343,6 +343,8 @@ for i from 0 to 2* pi by .1 do { next at i, sin(i); }
 ]]
 
 d:subheading "Annex"
+
+d:paragraph [[The document date is $(DY).]]
 
 d:render() -- create PDF
 

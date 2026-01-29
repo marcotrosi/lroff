@@ -65,7 +65,8 @@ os.exit(0)
 |---------|----------------------------------------------------|----------------------------|---------------------------------------------------------------------------------------------------------------|
 | 🟢⚪️⚪️  | `new(cfg)`                                         |                            | Create a new document                                                                                         |
 | 🟢⚪️⚪️  | `render()`                                         |                            | Render document                                                                                               |
-| 🟢⚪️⚪️  | `text(s)`                                          | `any text`                 | For any text, or as raw roff text when a command you need is not yet implemented to write actual groff-ms code|
+| 🟢⚪️⚪️  | `raw(s)`                                           | `any text`                 | Raw roff text, when a command you need is not yet implemented, to write actual groff-ms code                  |
+| 🟢⚪️⚪️  | `text(s)`                                          | `any text`                 | For any text, in-text styling and macro insertion are applied                                                 |
 | 🟢⚪️⚪️  | `report(s)`                                        | `.RP [no]`                 |                                                                                                               |
 | ⚪️⚪️🔴  |                                                    | `.P1`                      |                                                                                                               |
 | 🟢⚪️⚪️  | `date([s])`                                        | `.DA`                      | Print date                                                                                                    |
@@ -96,6 +97,7 @@ os.exit(0)
 | 🟢⚪️⚪️  | `image(file_s, conf_t)`                            | `.PSPIC`                   | Images                                                                                                        |
 | 🟢⚪️⚪️  | `math(text_s, conf_t)`                             | `.EQ / .EN`                | Math                                                                                                          |
 | 🟢⚪️⚪️  | `table(table_t, conf_t)`                           | `.TS / .TE`                | Tables                                                                                                        |
+| 🟢⚪️⚪️  | `roman()`                                          | `.B`                       | Bold                                                                                                          |
 | 🟢⚪️⚪️  | `bold()` or in-text as `!bo()`                     | `.B`                       | Bold                                                                                                          |
 | 🟢⚪️⚪️  | `italic()` or in-text as `!it()`                   | `.I`                       | Italic                                                                                                        |
 | 🟢⚪️⚪️  | `bolditalic()` or in-text as `!bi()`               | `.BI`                      | BoldItalic                                                                                                    |
