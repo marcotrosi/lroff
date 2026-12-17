@@ -6,7 +6,6 @@
 
 ## Features
 
-- custom user cli call
 - rule checks: option to treat lroff warnings as errors (`render()` returns `false`)
 - same and next,prev level heading functions ???
 - `image()`: automatic conversion of other image formats (PNG, JPG, ...), e.g. with ImageMagick

@@ -72,6 +72,9 @@ A bigger example showing all features, including a section of test cases, is
 | `tmpfile` | unique name    | Base name of the temporary files (roff file, converted images, groff output). By default a new unique name per document, from `os.tmpname()` |
 | `keep`    | `false`        | `true` keeps the temporary files after `render()`, e.g. to look at the generated roff file |
 | `format`  | `"pdf"`        | `"pdf"` creates a PDF, `"roff"` only writes the roff file, see [Roff Output](#roff-output) |
+| `paper`   | groff's default, US letter | Paper size, e.g. `"a4"`, `"a5"`, `"letter"`, `"legal"`; an `l` at the end means landscape, e.g. `"a4l"` |
+| `groff`   | `"groff"`      | The groff program, e.g. a full path like `"/opt/groff/bin/groff"` |
+| `groffoptions` | none      | Extra groff options, added to the ones `lroff` uses, see [groff Options](#groff-options) |
 
 
 ### Roff Output
@@ -104,6 +107,21 @@ The command contains only the groff options the document needs, see
 | `-U`   | `image()`                                          | unsafe mode, needed by `.PDFPIC` |
 
 So `grap` only has to be installed when a document contains graphs.
+
+The config option `paper` adds `-dpaper=<size> -P-p<size>`, and
+`groffoptions` adds any other options, e.g. macro packages (`-m`), strings
+(`-d`) or registers (`-r`). It can be given in two ways:
+
+```lua
+-- a table: every entry is one option, it is quoted for the shell, so values
+-- with spaces or special characters are safe
+local d = l.new{ groffoptions = { "-rPS=11", "-dmytext=Hello World" } }
+
+-- a string: passed to the shell as it is
+local d = l.new{ groffoptions = "-rPS=11 -mpdfmark" }
+```
+
+The full command is: `<groff> -Tpdf [-U] -ms <detected options> <paper> <groffoptions> <file>`.
 
 
 ### Rule Checks

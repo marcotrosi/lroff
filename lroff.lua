@@ -789,11 +789,13 @@ local Preprocessors =
    { flag = "-j", macro = "cstart" }, -- chem: chemical formulas
 }
 
--- the groff command for a document; user text can not start a line with a
--- macro, because escape() puts \& in front of a leading dot, so only lroff's
--- own macros and raw() text are found
+-- the groff command for a document: program, detected options, paper size,
+-- options from the config; user text can not start a line with a macro,
+-- because escape() puts \& in front of a leading dot, so only lroff's own
+-- macros and raw() text are found
 local function groff_command(t, Roff)
-   local Flags = { "-Tpdf" }
+   local Cfg   = t.Config
+   local Flags = { shellquote(Cfg.groff), "-Tpdf" }
    if #t.Images > 0 then
       table.insert(Flags, "-U") -- unsafe mode, .PDFPIC calls pdfinfo to get the image size
    end
@@ -804,7 +806,16 @@ local function groff_command(t, Roff)
          table.insert(Flags, p.flag)
       end
    end
-   return "groff " .. table.concat(Flags, " ")
+   if Cfg.paper then -- e.g. "a4": -d for the page size in groff, -P for the PDF page
+      table.insert(Flags, shellquote("-dpaper=" .. Cfg.paper))
+      table.insert(Flags, shellquote("-P-p" .. Cfg.paper))
+   end
+   if type(Cfg.groffoptions) == "table" then -- each entry one option, quoted for the shell
+      for _,o in ipairs(Cfg.groffoptions) do table.insert(Flags, shellquote(o)) end
+   elseif Cfg.groffoptions then              -- a string is passed to the shell as it is
+      table.insert(Flags, tostring(Cfg.groffoptions))
+   end
+   return table.concat(Flags, " ")
 end
 
 function funcs.render(t) -- <<<
@@ -911,6 +922,9 @@ function lroff.new(cfg) -- <<<
    Doc.Config.tmpfile = Cfg.tmpfile or tmpname()
    Doc.Config.toc     = Cfg.toc     or false
    Doc.Config.keep    = Cfg.keep    or false -- keep temporary files, e.g. to look at the roff file
+   Doc.Config.groff   = Cfg.groff   or "groff" -- groff program
+   Doc.Config.paper   = Cfg.paper              -- paper size, e.g. "a4", default is groff's (letter)
+   Doc.Config.groffoptions = Cfg.groffoptions  -- extra groff options, table or string
 
    Doc.Images   = {}
    Doc.Warnings = {}                           -- lroff warnings from the rule checks
