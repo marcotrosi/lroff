@@ -2,6 +2,8 @@ l = require "lroff"
 
 local d = l.new({toc=true}) -- create a new document
 
+d:report() -- cover page with title, author and abstract
+
 d:setdate()
 
 d:title "My First LRoff Document" -- set the document title
@@ -341,6 +343,87 @@ pi = atan2(0,-1)
 for i from 0 to 2* pi by .1 do { next at i, sin(i); }
 .G2
 ]]
+
+d:newpage()
+
+d:heading1 "Test Cases"
+
+d:paragraph [[Every test says what you should see. If the output differs, something is broken.]]
+
+d:heading2 [[Heading with "Quotes" and a \ Backslash]]
+
+d:paragraph [[Expected: the heading above and its entry in the table of contents show "Quotes" in double quotes and a backslash.]]
+
+d:heading2 "Special Characters in Text"
+
+d:paragraph [[Expected: the next paragraph shows all quotes and backslashes as typed. Its three source lines are joined like in any paragraph, but the parts starting with a dot and with an apostrophe must be visible.]]
+
+d:paragraph [[Double quotes "like this", a single backslash \ and C escapes like \n, \t and \\ appear as typed.
+.This line starts with a dot.
+'This line starts with an apostrophe.]]
+
+d:paragraph [[Expected: the next line is bold and shows "quoted" in double quotes and a backslash before the word backslash.]]
+
+d:bold [[bold "quoted" text with a \backslash]]
+
+d:paragraph [[Expected: in-text styles keep quotes and backslashes: !bo(say "hi"), !it(C:\Users\demo) and !mo(printf("%d\n", x)).]]
+
+d:heading2 "Spacing around In-Text Styles"
+
+d:paragraph [[Expected: a space after every superscript and subscript, and no space before commas, periods or semicolons.]]
+
+d:paragraph [[x!sp(2) + y!sp(2) = z!sp(2) and H!sb(2)O is water. Words in !bo(bold), !it(italic), !bi(bold italic), !mo(mono). Text can be !l1(larger); or !s1(smaller).]]
+
+d:heading2 "Source Code"
+
+d:paragraph [[Expected: nine lines exactly as typed, none joined, with backslashes, the leading dot, and a straight (not curly) apostrophe. In the code, the characters - ^ ~ ` stay as they are.]]
+
+d:code
+[[
+#include <stdio.h>
+int main(void)
+{
+    printf("hello\tworld\n");
+.this line starts with a dot
+'and this one with an apostrophe
+    return x^2 - ~y; // `tick`
+}
+/* end */]]
+
+d:heading2 "Lists"
+
+d:paragraph [[Expected: three bullets showing a backslash, a leading dot, and "quotes" with the word bold in bold.]]
+
+d:blist
+{
+   [[a backslash \ in a list]],
+   ".starts with a dot",
+   [[item with "quotes" and !bo(bold)]],
+}
+
+d:heading2 "Tables"
+
+d:paragraph [[Expected: every cell in the left column shows exactly what the right column describes.]]
+
+d:table
+{
+   { "Input"       , "Expected"                    },
+   { [["quoted"]]  , "word in double quotes"       },
+   { [[C:\path]]   , "backslash between C: and path" },
+   { ".dot"        , "leading dot visible"          },
+   { "!bo(bold)"   , "the word bold in bold"        },
+}
+
+d:heading2 "Fill Color"
+
+d:paragraph [[Expected: the first ellipse is lime. The second ellipse is lime too, not pink, because setfillcolor() with a text restores the previous fill color after the text. The third ellipse is black, because nofillcolor() switches back to the default color.]]
+
+d:setfillcolor "lime"
+d:raw "\n.sp 0.3i\n\\D'E 0.8i 0.4i'\n.sp 0.3i"
+d:setfillcolor("pink", "This text is written while the fill color is pink.")
+d:raw "\n.sp 0.3i\n\\D'E 0.8i 0.4i'\n.sp 0.3i"
+d:nofillcolor()
+d:raw "\n.sp 0.3i\n\\D'E 0.8i 0.4i'\n.sp 0.3i"
 
 d:subheading "Annex"
 

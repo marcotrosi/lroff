@@ -100,42 +100,61 @@ local function readfile(path) -- return file content or empty string
    h:close()
    return content
 end
+
+-- make user text safe for roff, so that it is printed as it is
+--   \       -> \[rs]  otherwise roff would interpret it as escape sequence
+--   "       -> \[dq]  otherwise it would end a quoted macro argument or start a comment (\")
+--   . or '  at line start -> \&. or \&'  otherwise roff would interpret the line as request
+local function escape(s)
+   s = tostring(s or "")
+   s = s:gsub("\\", "\\[rs]")
+   s = s:gsub('"', "\\[dq]")
+   s = s:gsub("^([.'])", "\\&%1")
+   s = s:gsub("\n([.'])", "\n\\&%1")
+   return s
+end
+
+-- wrap already escaped text in double quotes, to be used as macro argument
+-- macro arguments can not span multiple lines, so newlines become spaces
+local function quoted(s)
+   return '"' .. (tostring(s or ""):gsub("\n", " ")) .. '"'
+end
 -- >>>
 
 function funcs.roman(t, s, post, pre) -- <<<
-   table.insert(t.Lines, string.format("\n.R %q %q %q", s or "", post or "", pre or ""))
+   table.insert(t.Lines, string.format("\n.R %s %s %s", quoted(escape(s)), quoted(escape(post)), quoted(escape(pre))))
 end -- >>>
 
 function funcs.bold(t, s, post, pre) -- <<<
-   table.insert(t.Lines, string.format("\n.B %q %q %q", s or "", post or "", pre or ""))
+   table.insert(t.Lines, string.format("\n.B %s %s %s", quoted(escape(s)), quoted(escape(post)), quoted(escape(pre))))
 end -- >>>
 
 function funcs.italic(t, s, post, pre) -- <<<
-   table.insert(t.Lines, string.format("\n.I %q %q %q", s or "", post or "", pre or ""))
+   table.insert(t.Lines, string.format("\n.I %s %s %s", quoted(escape(s)), quoted(escape(post)), quoted(escape(pre))))
 end -- >>>
 
 function funcs.bolditalic(t, s, post, pre) -- <<<
-   table.insert(t.Lines, string.format("\n.BI %q %q %q", s or "", post or "", pre or ""))
+   table.insert(t.Lines, string.format("\n.BI %s %s %s", quoted(escape(s)), quoted(escape(post)), quoted(escape(pre))))
 end -- >>>
 
 function funcs.mono(t, s, post, pre) -- <<<
-   table.insert(t.Lines, string.format("\n.CW %q %q %q", s or "", post or "", pre or ""))
+   table.insert(t.Lines, string.format("\n.CW %s %s %s", quoted(escape(s)), quoted(escape(post)), quoted(escape(pre))))
    -- .ds FAM C  for Courier
    -- .ds FAM T  for Times
    -- TODO see manual
 end -- >>>
 
 function funcs.underline(t, s, post) -- <<<
-   table.insert(t.Lines, string.format("\n.UL %q %q", s or "", post or ""))
+   table.insert(t.Lines, string.format("\n.UL %s %s", quoted(escape(s)), quoted(escape(post))))
 end -- >>>
 
 function funcs.boxed(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.BX %q", s or ""))
+   table.insert(t.Lines, string.format("\n.BX %s", quoted(escape(s))))
 end -- >>>
 
 function funcs.larger(t, s, times) -- <<<
    if s then
-      table.insert(t.Lines, string.format("\n%s%s\n.NL\n", string.rep(".LG\n", times or 1), s))
+      table.insert(t.Lines, string.format("\n%s%s\n.NL\n", string.rep(".LG\n", times or 1), escape(s)))
    else
       table.insert(t.Lines, string.format("\n%s", string.rep(".LG\n", times or 1)))
    end
@@ -143,7 +162,7 @@ end -- >>>
 
 function funcs.smaller(t, s, times) -- <<<
    if s then
-      table.insert(t.Lines, string.format("\n%s%s\n.NL\n", string.rep(".SM\n", times or 1), s))
+      table.insert(t.Lines, string.format("\n%s%s\n.NL\n", string.rep(".SM\n", times or 1), escape(s)))
    else
       table.insert(t.Lines, string.format("\n%s", string.rep(".SM\n", times or 1)))
    end
@@ -154,37 +173,49 @@ function funcs.normal(t) -- <<<
 end -- >>>
 
 function funcs.super(t, s) -- <<<
-   table.insert(t.Lines, string.format('\\*{%s\\*}', s))
+   table.insert(t.Lines, string.format('\\*{%s\\*}', escape(s)))
 end -- >>>
 
 function funcs.sub(t, s) -- <<<
-   table.insert(t.Lines, string.format('\\*<%s\\*>', s))
+   table.insert(t.Lines, string.format('\\*<%s\\*>', escape(s)))
 end -- >>>
 
 -- in-text formatting <<<
+-- Inline styles use roff escapes instead of macros, so they do not start a new
+-- line and the spaces and punctuation around them stay as they are.
+-- Underline and box need macros, they are put on their own lines.
 local StyleFuncs =
 {
-   ['bo'] = function(s) return string.format("\n.B %q\n", s) end,
-   ['it'] = function(s) return string.format("\n.I %q\n", s) end,
-   ['bi'] = function(s) return string.format("\n.BI %q\n", s) end,
-   ['mo'] = function(s) return string.format("\n.CW %q\n", s) end,
-   ['ul'] = function(s) return string.format("\n.UL %q\n", s) end,
-   ['bx'] = function(s) return string.format("\n.BX %q\n", s) end,
+   ['bo'] = function(s) return string.format('\\f[B]%s\\f[P]', s) end,
+   ['it'] = function(s) return string.format('\\f[I]%s\\f[P]', s) end,
+   ['bi'] = function(s) return string.format('\\f[BI]%s\\f[P]', s) end,
+   ['mo'] = function(s) return string.format('\\f[CR]%s\\f[P]', s) end, -- CR = Courier Roman
    ['sp'] = function(s) return string.format('\\*{%s\\*}', s) end,
    ['sb'] = function(s) return string.format('\\*<%s\\*>', s) end,
-   ['l1'] = function(s) return string.format("\n.LG\n%s\n.NL\n", s) end,
-   ['l2'] = function(s) return string.format("\n.LG\n.LG\n%s\n.NL\n", s) end,
-   ['l3'] = function(s) return string.format("\n.LG\n.LG\n.LG\n%s\n.NL\n", s) end,
-   ['s1'] = function(s) return string.format("\n.SM\n%s\n.NL\n", s) end,
-   ['s2'] = function(s) return string.format("\n.SM\n.SM\n%s\n.NL\n", s) end,
-   ['s3'] = function(s) return string.format("\n.SM\n.SM\n.SM\n%s\n.NL\n", s) end,
+   ['l1'] = function(s) return string.format('\\s[+2]%s\\s[-2]', s) end,
+   ['l2'] = function(s) return string.format('\\s[+4]%s\\s[-4]', s) end,
+   ['l3'] = function(s) return string.format('\\s[+6]%s\\s[-6]', s) end,
+   ['s1'] = function(s) return string.format('\\s[-2]%s\\s[+2]', s) end,
+   ['s2'] = function(s) return string.format('\\s[-4]%s\\s[+4]', s) end,
+   ['s3'] = function(s) return string.format('\\s[-6]%s\\s[+6]', s) end,
 }
 
-function stylize(s)
+local BlockStyleFuncs = -- these need their own line, surrounding spaces are dropped
+{
+   ['ul'] = function(s) return string.format("\n.UL %s\n", quoted(s)) end,
+   ['bx'] = function(s) return string.format("\n.BX %s\n", quoted(s)) end,
+}
+
+local function stylize(s) -- expects escaped text
    local S = string.gsub(s, '(%s*)(!%w%w%b())(%s*)',
    function(a,b,c)
       local f = b:sub(2,3)                     --!bo(xx) -> 5,-2 get xx
-      return StyleFuncs[f] and StyleFuncs[f](b:sub(5,-2)) or a..b..c
+      if StyleFuncs[f] then
+         return a .. StyleFuncs[f](b:sub(5,-2)) .. c
+      elseif BlockStyleFuncs[f] then
+         return BlockStyleFuncs[f](b:sub(5,-2))
+      end
+      return a..b..c
    end)
    S = string.gsub(S, '(%s*)(#%w+%b())(%s*)',
    function(a,b,c)
@@ -196,7 +227,7 @@ end
 -- >>>
 
 -- in-text string registers <<<
-function replace(s)
+local function replace(s)
 -- DY → document date
 -- MO → month
 -- YR → year
@@ -210,24 +241,29 @@ function replace(s)
    return S
 end -- >>>
 
+-- full processing of user text: escaping, in-text styling, string registers
+local function process(s)
+   return replace(stylize(escape(s)))
+end
+
 function funcs.raw(t, s) -- <<<
    table.insert(t.Lines, string.format("%s", s))
 end -- >>>
 
 function funcs.text(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n%s", replace(stylize(s))))
+   table.insert(t.Lines, string.format("\n%s", process(s)))
 end -- >>>
 
 function funcs.report(t, suppress) -- <<<
-   table.insert(t.Lines, string.format(".RP %s\n", suppress and "no" or ""))
+   table.insert(t.Lines, string.format("\n.RP %s\n", suppress and "no" or ""))
 end -- >>>
 
 function funcs.title(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.TL\n%s\n", s))
+   table.insert(t.Lines, string.format("\n.TL\n%s\n", escape(s)))
 end -- >>>
 
 function funcs.author(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.AU\n%s\n", s))
+   table.insert(t.Lines, string.format("\n.AU\n%s\n", escape(s)))
 end -- >>>
 
 -- function funcs.p1(t) -- <<<
@@ -244,7 +280,7 @@ end -- >>>
 
 function funcs.date(t, s) -- <<<
    if s then
-      table.insert(t.Lines, string.format('\n.DA "%s"\n', s))
+      table.insert(t.Lines, string.format('\n.DA %s\n', quoted(escape(s))))
    else
       table.insert(t.Lines, "\n.DA\n")
    end
@@ -252,7 +288,7 @@ end -- >>>
 
 function funcs.setdate(t, s) -- <<<
    if s then
-      table.insert(t.Lines, string.format('\n.ND "%s"\n', s))
+      table.insert(t.Lines, string.format('\n.ND %s\n', quoted(escape(s))))
    else
       table.insert(t.Lines, "\n.ND\n")
    end
@@ -260,116 +296,116 @@ function funcs.setdate(t, s) -- <<<
 end -- >>>
 
 function funcs.institution(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.AI\n%s\n", s))
+   table.insert(t.Lines, string.format("\n.AI\n%s\n", escape(s)))
 end -- >>>
 
 function funcs.abstract(t, s, suppress) -- <<<
-   table.insert(t.Lines, string.format("\n.AB %s\n%s\n.AE\n", suppress and "no" or "", replace(stylize(s))))
+   table.insert(t.Lines, string.format("\n.AB %s\n%s\n.AE\n", suppress and "no" or "", process(s)))
 end -- >>>
 
 function funcs.heading(t, s, level) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH %s\n.XN %s\n", level and level or "", s))
+      table.insert(t.Lines, string.format("\n.NH %s\n.XN %s\n", level and level or "", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH %s\n%s\n", level and level or "", s))
+      table.insert(t.Lines, string.format("\n.NH %s\n%s\n", level and level or "", escape(s)))
    end
 end
 
 -- heading functions for each level for convenience <<<
 function funcs.heading1(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 1\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 1\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 1\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 1\n%s\n", escape(s)))
    end
 end -- >>>
 function funcs.heading2(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 2\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 2\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 2\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 2\n%s\n", escape(s)))
    end
 end -- >>>
 function funcs.heading3(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 3\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 3\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 3\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 3\n%s\n", escape(s)))
    end
 end -- >>>
 function funcs.heading4(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 4\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 4\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 4\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 4\n%s\n", escape(s)))
    end
 end -- >>>
 function funcs.heading5(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 5\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 5\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 5\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 5\n%s\n", escape(s)))
    end
 end -- >>>
 function funcs.heading6(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 6\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 6\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 6\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 6\n%s\n", escape(s)))
    end
 end -- >>>
 function funcs.heading7(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 7\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 7\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 7\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 7\n%s\n", escape(s)))
    end
 end -- >>>
 function funcs.heading8(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 8\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 8\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 8\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 8\n%s\n", escape(s)))
    end
 end -- >>>
 function funcs.heading9(t, s) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 9\n.XN %s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 9\n.XN %s\n", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH 9\n%s\n", s))
+      table.insert(t.Lines, string.format("\n.NH 9\n%s\n", escape(s)))
    end
 end -- >>>
 -- >>>
 -- >>>
 
 function funcs.subheading(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.SH\n%s\n", s))
+   table.insert(t.Lines, string.format("\n.SH\n%s\n", escape(s)))
 end -- >>>
 
 function funcs.paragraph(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.LP\n%s", replace(stylize(s)) or "")) -- no indentation
+   table.insert(t.Lines, string.format("\n.LP\n%s", process(s))) -- no indentation
 end -- >>>
 
 function funcs.fparagraph(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.PP\n%s", replace(stylize(s)) or "")) -- first line indentation
+   table.insert(t.Lines, string.format("\n.PP\n%s", process(s))) -- first line indentation
 end -- >>>
 
 function funcs.hparagraph(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.XP\n%s", replace(stylize(s)) or "")) -- hanging indentation
+   table.insert(t.Lines, string.format("\n.XP\n%s", process(s))) -- hanging indentation
 end -- >>>
 
 function funcs.quote(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.QP\n%s", replace(stylize(s)) or "")) -- quote, left and right indentation
+   table.insert(t.Lines, string.format("\n.QP\n%s", process(s))) -- quote, left and right indentation
 end -- >>>
 
 function funcs.qparagraph(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n.QS\n%s\n.QE\n", replace(stylize(s)) or "")) -- quote, left and right indentation, allows further structure
+   table.insert(t.Lines, string.format("\n.QS\n%s\n.QE\n", process(s))) -- quote, left and right indentation, allows further structure
 end -- >>>
 
-function list_helper(t, list, marker, level) -- <<<
+local function list_helper(t, list, marker, level) -- <<<
    for _,v in ipairs(list) do
       if type(v) == "string" then
-         table.insert(t.Lines, string.format("\n.IP %s 2\n%s", marker, v))
+         table.insert(t.Lines, string.format("\n.IP %s 2\n%s", marker, process(v)))
       elseif type(v) == "table" then
          table.insert(t.Lines, "\n.RS")
          list_helper(t, v, marker, level+1) 
@@ -394,14 +430,14 @@ function funcs.hlist(t, list) -- <<<
    funcs.list(t, list, "-")
 end -- >>>
 
-function nlist_helper(t, list, parent, concat) -- <<<
+local function nlist_helper(t, list, parent, concat) -- <<<
    local marker
    local num = 0
    for i,v in ipairs(list) do
       if type(v) == "string" then
          num = num + 1
          marker = (concat and parent or "") .. tostring(num) .. "."
-         table.insert(t.Lines, string.format("\n.IP %s %d\n%s", marker, string.len(marker)+1, v))
+         table.insert(t.Lines, string.format("\n.IP %s %d\n%s", marker, string.len(marker)+1, process(v)))
       elseif type(v) == "table" then
          table.insert(t.Lines, "\n.RS")
          nlist_helper(t, v, marker or "", concat) 
@@ -422,7 +458,7 @@ function funcs.Nlist(t, list) -- <<<
    table.insert(t.Lines, "\n")
 end -- >>>
 
-function flist_helper(t, list, format) -- <<<
+local function flist_helper(t, list, format) -- <<<
    local fmt = format
    local num = 0
    if format == "0" then
@@ -435,7 +471,7 @@ function flist_helper(t, list, format) -- <<<
          num = num + 1
          table.insert(t.Lines, string.format("\n.nr a %d", num))
          table.insert(t.Lines, string.format("\n.af a %s", fmt))
-         table.insert(t.Lines, string.format("\n.IP \\na)\n%s", v))
+         table.insert(t.Lines, string.format("\n.IP \\na)\n%s", process(v)))
       elseif type(v) == "table" then
          table.insert(t.Lines, "\n.RS")
          flist_helper(t, v, format) 
@@ -481,7 +517,11 @@ function funcs.Dlist(t, list) -- <<<
 end -- >>>
 
 function funcs.code(t, s) -- <<<
-   table.insert(t.Lines, string.format("\n\n.KS\n.B1\n.SM\n.CW\n%s\n.NL\n.B2\n.KE\n", s or ""))
+   -- .nf (no fill) keeps every line as it is, .fi switches filling back on
+   -- in code the characters ' ` - ^ ~ must not be replaced by typographic ones (’ ‘ ‐ ˆ ˜)
+   local Code = escape(s):gsub("[%'%`%-%^%~]", {
+      ["'"] = "\\[aq]", ["`"] = "\\[ga]", ["-"] = "\\-", ["^"] = "\\[ha]", ["~"] = "\\[ti]" })
+   table.insert(t.Lines, string.format("\n\n.KS\n.B1\n.SM\n.CW\n.nf\n%s\n.fi\n.NL\n.B2\n.KE\n", Code))
 end -- >>>
 
 function funcs.image(t, s, cfg) -- TODO automatic conversion on non-eps files using imagemagick <<<
@@ -587,7 +627,17 @@ function funcs.table(t, tab, cfg) -- <<<
    table.insert(t.Lines, string.format("\n%s", Format))
 
    for r,row in ipairs(tab) do
-      table.insert(t.Lines, string.format("\n%s", table.concat(row, ColSep)))
+      local Cells = {}
+      for c,cell in ipairs(row) do
+         cell = tostring(cell)
+         -- keep tbl's special entries as they are: _ = \_ \= \^ \Rx
+         if cell:match("^[_=]$") or cell:match("^\\[_=^]$") or cell:match("^\\R.$") then
+            Cells[c] = cell
+         else
+            Cells[c] = process(cell)
+         end
+      end
+      table.insert(t.Lines, string.format("\n%s", table.concat(Cells, ColSep)))
    end
 
    table.insert(t.Lines, string.format("\n.TE\n"))
@@ -609,43 +659,39 @@ end -- >>>
 
 function funcs:setcolor(n, s) -- <<<
    if not n then
-      table.insert(self.Lines, "\n.gcolor\n")
+      table.insert(self.Lines, "\n.gcolor default\n") -- without argument groff would restore the previous color
       return
    end
 
    if type(s) == "string" then
-      table.insert(self.Lines, string.format("\n.gcolor %s\n%s\n.gcolor\n", n, s ))
+      table.insert(self.Lines, string.format("\n.gcolor %s\n%s\n.gcolor\n", n, process(s)))
    else
       table.insert(self.Lines, string.format("\n.gcolor %s\n", n))
    end
 end -- >>>
 
 function funcs:nocolor() -- <<<
-   table.insert(self.Lines, "\n.gcolor\n")
+   table.insert(self.Lines, "\n.gcolor default\n") -- without argument groff would restore the previous color
 end -- >>>
 
 function funcs:setfillcolor(n, s) -- <<<
    if not n then
-      table.insert(self.Lines, "\n.fcolor\n")
+      table.insert(self.Lines, "\n.fcolor default\n") -- without argument groff would restore the previous color
       return
    end
 
    if type(s) == "string" then
-      table.insert(self.Lines, string.format("\n.fcolor %s\n%s\n.gcolor\n", n, s ))
+      table.insert(self.Lines, string.format("\n.fcolor %s\n%s\n.fcolor\n", n, process(s)))
    else
       table.insert(self.Lines, string.format("\n.fcolor %s\n", n))
    end
 end -- >>>
 
 function funcs:nofillcolor() -- <<<
-   table.insert(self.Lines, "\n.fcolor\n")
+   table.insert(self.Lines, "\n.fcolor default\n") -- without argument groff would restore the previous color
 end -- >>>
 
 function funcs.render(t) -- <<<
-
-   if t.Config.toc then
-      table.insert(t.Lines, "\n.TC\n")
-   end
 
    local TmpFile_h, err = io.open(t.Config.tmpfile, "w")
 
@@ -653,8 +699,11 @@ function funcs.render(t) -- <<<
       return false, "lroff error: could not open lroff temporary file '" .. t.Config.tmpfile .. "' for writing: " .. tostring(err) .. "\n"
    end
 
-   for _,l in ipairs(t.Lines) do
-      TmpFile_h:write(l)
+   -- an empty line at the start would count as text and start the first page,
+   -- then macros like .RP that must come first would fail
+   TmpFile_h:write((table.concat(t.Lines):gsub("^\n+", "")))
+   if t.Config.toc then -- written to the file only, so that render() can be called more than once
+      TmpFile_h:write("\n.TC\n")
    end
    TmpFile_h:close()
 

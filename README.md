@@ -50,10 +50,57 @@ sanctus est Lorem ipsum dolor sit amet. Lorem ipsum dolor sit amet, consetetur s
 tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores
 et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.]]
 
-d:render() -- create PDF
+local ok, msg = d:render() -- create PDF
 
-os.exit(0)
+if msg and msg ~= "" then io.stderr:write(msg) end -- errors or groff warnings
+
+os.exit(ok and 0 or 1)
 ```
+
+A bigger example showing all features, including a section of test cases, is
+`demo/demo.lua`; its result is `demo/output.pdf`.
+
+
+## Configuration
+
+`new(cfg)` takes an optional table with these fields.
+
+| Field     | Default        | Description                                                                    |
+|-----------|----------------|--------------------------------------------------------------------------------|
+| `output`  | `"output.pdf"` | Name of the PDF file to create                                                 |
+| `toc`     | `false`        | `true` adds a table of contents at the end, and headings get entries in it     |
+| `tmpfile` | `"/tmp/l.roff"`| Temporary roff file given to groff; converted images are stored next to it     |
+| `format`  | `"pdf"`        | Output format, only `"pdf"` is supported so far                                |
+
+
+## Text
+
+All text given to `lroff` functions is printed as it is: double quotes,
+backslashes, and lines starting with `.` or `'` are escaped automatically.
+The only exception is `raw()`, which passes its text unchanged to groff, so you
+can use any _roff_ code there.
+
+Text given to `paragraph()`, `fparagraph()`, `hparagraph()`, `quote()`,
+`qparagraph()`, `abstract()`, `text()`, list items, table cells and the text of
+`setcolor()` / `setfillcolor()` may additionally contain in-text styles.
+
+| In-text style         | Result                                                              |
+|-----------------------|---------------------------------------------------------------------|
+| `!bo(text)`           | bold                                                                |
+| `!it(text)`           | italic                                                              |
+| `!bi(text)`           | bold italic                                                         |
+| `!mo(text)`           | mono font                                                           |
+| `!ul(text)`           | underlined                                                          |
+| `!bx(text)`           | boxed                                                               |
+| `!sp(text)`           | superscript, e.g. `x!sp(2)`                                         |
+| `!sb(text)`           | subscript, e.g. `H!sb(2)O`                                          |
+| `!l1()` `!l2()` `!l3()` | 1, 2 or 3 steps larger                                            |
+| `!s1()` `!s2()` `!s3()` | 1, 2 or 3 steps smaller                                           |
+| `#colorname(text)`    | colored text, e.g. `#red(warning)`; any predefined or defined color |
+| `$(DY)`               | the document date, see `date()` and `setdate()`                     |
+| `$(MO)`               | the current month name                                              |
+
+Styles can be combined, e.g. `#red(!bo(text))` or `!bo(#red(text))`.
 
 
 ## Functions Overview
@@ -62,64 +109,96 @@ os.exit(0)
 - 🟡 partially supported
 - 🔴 not supported
 
+Arguments in `[ ]` are optional. The suffix of an argument name tells its type: `_s` string, `_n` number, `_b` boolean, `_t` table.
+
 | Support | Function                                           | Macro                      | Description                                                                                                   |
 |---------|----------------------------------------------------|----------------------------|---------------------------------------------------------------------------------------------------------------|
-| 🟢⚪️⚪️  | `new(cfg)`                                         |                            | Create a new document                                                                                         |
-| 🟢⚪️⚪️  | `render()`                                         |                            | Render document, returns `true` (plus groff warnings) or `false` and an error message                         |
-| 🟢⚪️⚪️  | `raw(s)`                                           | `any text`                 | Raw roff text, when a command you need is not yet implemented, to write actual groff-ms code                  |
-| 🟢⚪️⚪️  | `text(s)`                                          | `any text`                 | For any text, in-text styling and macro insertion are applied                                                 |
-| 🟢⚪️⚪️  | `report(s)`                                        | `.RP [no]`                 |                                                                                                               |
+| 🟢⚪️⚪️  | `new([cfg_t])`                                     |                            | Create a new document, see [Configuration](#configuration)                                                    |
+| 🟢⚪️⚪️  | `render()`                                         |                            | Create the PDF. Returns `true` and possible groff warnings, or `false` and an error message                   |
+| 🟢⚪️⚪️  | `raw(roff_s)`                                      | any roff code              | Raw roff code, not escaped, for anything `lroff` does not support yet                                         |
+| 🟢⚪️⚪️  | `text(text_s)`                                     |                            | Text on a new line, without starting a new paragraph                                                          |
+| 🟢⚪️⚪️  | `report([no_repeat_b])`                            | `.RP [no]`                 | Report style: title, author, institution, abstract and date go on a separate cover page. They are repeated at the top of page 1, unless `no_repeat_b` is `true`. Must be called before `title()` |
 | ⚪️⚪️🔴  |                                                    | `.P1`                      |                                                                                                               |
-| 🟢⚪️⚪️  | `date([s])`                                        | `.DA`                      | Print date                                                                                                    |
-| 🟢⚪️⚪️  | `setdate([s])`                                     | `.ND`                      | Set date but do not print, use `\\*(DY` to insert it                                                          |
+| 🟢⚪️⚪️  | `date([date_s])`                                   | `.DA`                      | Print the date at the bottom of the pages, by default today's date                                            |
+| 🟢⚪️⚪️  | `setdate([date_s])`                                | `.ND`                      | Set the document date without printing it, insert it in text with `$(DY)`                                     |
 | 🟢⚪️⚪️  | `title(title_s)`                                   | `.TL`                      | Document title                                                                                                |
 | 🟢⚪️⚪️  | `author(author_s)`                                 | `.AU`                      | Author name                                                                                                   |
 | 🟢⚪️⚪️  | `institution(institution_s)`                       | `.AI`                      | Institution name                                                                                              |
-| 🟢⚪️⚪️  | `abstract(abstract_s [, suppress_heading_b])`      | `.AB [no] / .AE`           | Abstract text, optionally do not add abstract header                                                          |
-| 🟢⚪️⚪️  | `heading(heading_s, level_n),heading1-9(heading_s)`| `.NH`                      | Heading                                                                                                       |
-| 🟢⚪️⚪️  | `subheading(subheading_s)                          | `.SH`                      | Subheading, like heading but without numbering                                                                |
-| 🟢⚪️⚪️  | `paragraph(text_s)`                                | `.LP`                      | Paragraph text, without indentation                                                                           |
-| 🟢⚪️⚪️  | `fparagraph(text_s)`                               | `.PP`                      | Paragraph text, first line indentation                                                                        |
-| 🟢⚪️⚪️  | `hparagraph(text_s)`                               | `.XP`                      | Paragraph text, hanging indentation                                                                           |
-| 🟢⚪️⚪️  | `quote(text_s)`                                    | `.QP`                      | Quote                                                                                                         |
-| 🟢⚪️⚪️  | `qparagraph(text_s)`                               | `.QS / .QE`                | QuoteRegion???rename???                                                                                       |
-| 🟢⚪️⚪️  | `list(lists_t, marker_s)`                          | `.RS / .RE, .IP`           | List, Marker by default bullets                                                                               |
-| 🟢⚪️⚪️  | `blist(lists_t)`                                   | `.RS / .RE, .IP`           | Bullet list                                                                                                   |
-| 🟢⚪️⚪️  | `hlist(lists_t)`                                   | `.RS / .RE, .IP`           | Hyphen list                                                                                                   |
-| 🟢⚪️⚪️  | `nlist(lists_t)`                                   | `.RS / .RE, .IP`           | Numbered list                                                                                                 |
-| 🟢⚪️⚪️  | `Nlist(lists_t)`                                   | `.RS / .RE, .IP`           | Numbered list                                                                                                 |
-| 🟢⚪️⚪️  | `alist(lists_t)`                                   | `.RS / .RE, .IP`           | Alphabet list                                                                                                 |
-| 🟢⚪️⚪️  | `Alist(lists_t)`                                   | `.RS / .RE, .IP`           | Alphabet list                                                                                                 |
-| 🟢⚪️⚪️  | `rlist(lists_t)`                                   | `.RS / .RE, .IP`           | Roman list                                                                                                    |
-| 🟢⚪️⚪️  | `Rlist(lists_t)`                                   | `.RS / .RE, .IP`           | Roman list                                                                                                    |
-| 🟢⚪️⚪️  | `dlist(lists_t)`                                   | `.RS / .RE, .IP`           | Numbered list with parentheses                                                                                |
-| 🟢⚪️⚪️  | `Dlist(lists_t)`                                   | `.RS / .RE, .IP`           | Numbered list with parentheses                                                                                |
-| 🟢⚪️⚪️  | `code(text_s)`                                     | `.KS / .KE`                | Source Code                                                                                                   |
-| 🟢⚪️⚪️  | `image(file_s, conf_t)`                            | `.PDFPIC`                  | Images, PDF files are embedded directly, EPS/PS files are converted to PDF first                              |
-| 🟢⚪️⚪️  | `math(text_s, conf_t)`                             | `.EQ / .EN`                | Math                                                                                                          |
-| 🟢⚪️⚪️  | `table(table_t, conf_t)`                           | `.TS / .TE`                | Tables                                                                                                        |
-| 🟢⚪️⚪️  | `roman()`                                          | `.B`                       | Bold                                                                                                          |
-| 🟢⚪️⚪️  | `bold()` or in-text as `!bo()`                     | `.B`                       | Bold                                                                                                          |
-| 🟢⚪️⚪️  | `italic()` or in-text as `!it()`                   | `.I`                       | Italic                                                                                                        |
-| 🟢⚪️⚪️  | `bolditalic()` or in-text as `!bi()`               | `.BI`                      | BoldItalic                                                                                                    |
-| 🟢⚪️⚪️  | `mono()` or in-text as `!mo()`                     | `.CW`                      | Monofont                                                                                                      |
-| 🟢⚪️⚪️  | `underline()` or in-text as `!ul()`                | `.UL`                      | Underline                                                                                                     |
-| 🟢⚪️⚪️  | `boxed()` or in-text as `!bx()`                    | `.BX`                      | Boxed                                                                                                         |
-| 🟢⚪️⚪️  | `larger(s, t)` or in-text as `!l1(), !l2(), !l3()` | `.LG`                      | Larger                                                                                                        |
-| 🟢⚪️⚪️  | `smaller(s, t)` or in-text as `!s1(), !s2(), !s3()`| `.SM`                      | Smaller                                                                                                       |
-| 🟢⚪️⚪️  | `super()` or in-text as `!sp()`                    | `\*[{] \*[}]`              | Superscript                                                                                                   |
-| 🟢⚪️⚪️  | `sub()` or in-text as `!sb()`                      | `\*[<] \*[>]`              | Subscript                                                                                                     |
-| 🟢⚪️⚪️  | `normal()`                                         | `.NL`                      | Normal                                                                                                        |
-| 🟢⚪️⚪️  | `newpage(N)`                                       | `.bp [N]`                  | New Page                                                                                                      |
-| 🟢⚪️⚪️  | `defcolor(n,d)`                                    | `.defcolor`                | Define Color. `lroff` comes with some predefined colors, see next chapter.                                    |
-| 🟢⚪️⚪️  | `setcolor(n [, text_s])`                           | `.gcolor color`            | Set Stroke Color or set text color                                                                            |
-| 🟢⚪️⚪️  | `#colorname(text_s)`                               | `\m[color] / \m[]`         | Set Text Color                                                                                                |
-| 🟢⚪️⚪️  | `nocolor()` or `setcolor()`                        | `.gcolor`                  | Set Stroke Color to default                                                                                   |
-| 🟢⚪️⚪️  | `setfillcolor(n)`                                  | `.fcolor color`            | Set Fill Color                                                                                                |
-| 🟢⚪️⚪️  | `nofillcolor()` or `setfillcolor()`                | `.fcolor`                  | Set Fill Color to default                                                                                     |
+| 🟢⚪️⚪️  | `abstract(abstract_s [, no_heading_b])`            | `.AB [no] / .AE`           | Abstract text, `no_heading_b` = `true` leaves out the ABSTRACT heading                                         |
+| 🟢⚪️⚪️  | `heading(heading_s, level_n)`, `heading1(heading_s)` to `heading9(heading_s)` | `.NH`, `.XN` | Numbered heading. With `toc` enabled it gets an entry in the table of contents                   |
+| 🟢⚪️⚪️  | `subheading(subheading_s)`                         | `.SH`                      | Heading without number                                                                                        |
+| 🟢⚪️⚪️  | `toc([reset_b])`                                   | `.PX`, `.TC`               | Print the table of contents here. `reset_b` = `true` starts a new page with roman page numbers. Not needed with the `toc` option |
+| 🟢⚪️⚪️  | `paragraph(text_s)`                                | `.LP`                      | Paragraph without indentation                                                                                 |
+| 🟢⚪️⚪️  | `fparagraph(text_s)`                               | `.PP`                      | Paragraph with first line indentation                                                                         |
+| 🟢⚪️⚪️  | `hparagraph(text_s)`                               | `.XP`                      | Paragraph with hanging indentation                                                                            |
+| 🟢⚪️⚪️  | `quote(text_s)`                                    | `.QP`                      | Quote, a paragraph indented left and right                                                                    |
+| 🟢⚪️⚪️  | `qparagraph(text_s)`                               | `.QS / .QE`                | Quote block, indented left and right                                                                          |
+| 🟢⚪️⚪️  | `list(list_t [, marker_s])`                        | `.RS / .RE, .IP`           | List with the given marker (roff code, e.g. `"\\[sq]"`), by default bullets. A table inside the list table makes a sub list |
+| 🟢⚪️⚪️  | `blist(list_t)`                                    | `.RS / .RE, .IP`           | Bullet list `•`                                                                                               |
+| 🟢⚪️⚪️  | `hlist(list_t)`                                    | `.RS / .RE, .IP`           | Hyphen list `-`                                                                                               |
+| 🟢⚪️⚪️  | `nlist(list_t)`                                    | `.RS / .RE, .IP`           | Numbered list `1.`, sub lists start again at `1.`                                                             |
+| 🟢⚪️⚪️  | `Nlist(list_t)`                                    | `.RS / .RE, .IP`           | Multi-level numbered list `1.`, `1.1.`, `1.1.1.`                                                              |
+| 🟢⚪️⚪️  | `alist(list_t)`                                    | `.RS / .RE, .IP`           | Alphabet list `a)`                                                                                            |
+| 🟢⚪️⚪️  | `Alist(list_t)`                                    | `.RS / .RE, .IP`           | Alphabet list `A)`                                                                                            |
+| 🟢⚪️⚪️  | `rlist(list_t)`                                    | `.RS / .RE, .IP`           | Roman number list `i)`                                                                                        |
+| 🟢⚪️⚪️  | `Rlist(list_t)`                                    | `.RS / .RE, .IP`           | Roman number list `I)`                                                                                        |
+| 🟢⚪️⚪️  | `dlist(list_t)`                                    | `.RS / .RE, .IP`           | Number list `1)`                                                                                              |
+| 🟢⚪️⚪️  | `Dlist(list_t)`                                    | `.RS / .RE, .IP`           | Number list with leading zeros, so all numbers have the same width, e.g. `01)` to `10)` in a list with 10 items |
+| 🟢⚪️⚪️  | `code(code_s)`                                     | `.KS / .KE`, `.B1 / .B2`   | Source code in a box, every line kept as it is                                                                |
+| 🟢⚪️⚪️  | `image(file_s [, cfg_t])`                          | `.PDFPIC`                  | Image. PDF files are embedded directly, EPS/PS files are converted to PDF first. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation like `"3c"`), `width`, `height` (only together with `width`). Returns `false` and an error message if the image can not be used |
+| 🟢⚪️⚪️  | `math(eqn_s [, cfg_t])`                            | `.EQ / .EN`                | Math formula in _eqn_ syntax. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation), `label` |
+| 🟢⚪️⚪️  | `table(table_t [, cfg_t])`                         | `.TS / .TE`                | Table from a table of rows. `cfg_t` fields: `options` (_tbl_ options as string or table, default `allbox expand`), `format` (table of _tbl_ format lines, default bold centered first row, then left aligned) |
+| 🟢⚪️⚪️  | `roman(text_s [, post_s [, pre_s]])`               | `.R`                       | Roman (normal) font                                                                                           |
+| 🟢⚪️⚪️  | `bold(text_s [, post_s [, pre_s]])`                | `.B`                       | Bold. `post_s` is appended and `pre_s` prepended in the previous font, without space                          |
+| 🟢⚪️⚪️  | `italic(text_s [, post_s [, pre_s]])`              | `.I`                       | Italic                                                                                                        |
+| 🟢⚪️⚪️  | `bolditalic(text_s [, post_s [, pre_s]])`          | `.BI`                      | Bold italic                                                                                                   |
+| 🟢⚪️⚪️  | `mono(text_s [, post_s [, pre_s]])`                | `.CW`                      | Mono font                                                                                                     |
+| 🟢⚪️⚪️  | `underline(text_s [, post_s])`                     | `.UL`                      | Underline                                                                                                     |
+| 🟢⚪️⚪️  | `boxed(text_s)`                                    | `.BX`                      | Boxed                                                                                                         |
+| 🟢⚪️⚪️  | `larger([text_s [, steps_n]])`                     | `.LG`                      | Larger by `steps_n` steps (default 1). Without text, all following text is larger until `normal()`            |
+| 🟢⚪️⚪️  | `smaller([text_s [, steps_n]])`                    | `.SM`                      | Smaller, like `larger()`                                                                                      |
+| 🟢⚪️⚪️  | `normal()`                                         | `.NL`                      | Back to normal size                                                                                           |
+| 🟢⚪️⚪️  | `super(text_s)`                                    | `\*{ \*}`                  | Superscript                                                                                                   |
+| 🟢⚪️⚪️  | `sub(text_s)`                                      | `\*< \*>`                  | Subscript                                                                                                     |
+| 🟢⚪️⚪️  | `newpage([page_n])`                                | `.bp [N]`                  | New page, optionally with the given page number                                                               |
+| 🟢⚪️⚪️  | `defcolor(name_s, value)`                          | `.defcolor`                | Define a color, `value` as `"#RRGGBB"` or `{r, g, b}` with values from 0 to 1. See [Predefined Colors](#predefined-colors) |
+| 🟢⚪️⚪️  | `setcolor(name_s [, text_s])`                      | `.gcolor color`            | Set the text and line color. With `text_s` only this text gets the color, afterwards the previous color is restored |
+| 🟢⚪️⚪️  | `nocolor()` or `setcolor()`                        | `.gcolor default`          | Set the text and line color back to default                                                                   |
+| 🟢⚪️⚪️  | `setfillcolor(name_s [, text_s])`                  | `.fcolor color`            | Set the fill color of filled drawings. With `text_s` the previous fill color is restored after this text      |
+| 🟢⚪️⚪️  | `nofillcolor()` or `setfillcolor()`                | `.fcolor default`          | Set the fill color back to default                                                                            |
 
 
 ## Predefined Colors
+
+These colors can be used right away, e.g. `#ocean(text)` or `setcolor "ocean"`.
+
+| Name | Value | Name | Value | Name | Value |
+|------|-------|------|-------|------|-------|
+| `navy` | `#0945BC` | `ocean` | `#105CFB` | `steel` | `#A7C5FD` |
+| `petrol` | `#1380BC` | `azure` | `#1DADFC` | `sky` | `#A7E2FD` |
+| `sea` | `#1FBFBD` | `aqua` | `#29ECFD` | `baby` | `#A9F7FE` |
+| `emerald` | `#1DBF83` | `turquoise` | `#2CFED3` | `tiffany` | `#A9FEF0` |
+| `gras` | `#1CBD48` | `slime` | `#29FD3E` | `mint` | `#A8FEB6` |
+| `pear` | `#91BD24` | `lime` | `#C0FD33` | `apple` | `#E9FEAA` |
+| `olive` | `#BEB626` | `lemon` | `#FFF636` | `butter` | `#FFFBAA` |
+| `mustard` | `#BD8F1F` | `honey` | `#FED230` | `oat` | `#FEE8A9` |
+| `rust` | `#BE4F16` | `pumpkin` | `#FC6921` | `peach` | `#FECAA8` |
+| `royal` | `#BC0711` | `cherry` | `#FC0D1B` | `rose` | `#FDA6A7` |
+| `bordeaux` | `#BD0D60` | `pink` | `#FC1681` | `petals` | `#FDA8D2` |
+| `purple` | `#BC1BBC` | `fuchsia` | `#FB28FC` | `orchid` | `#FDA9FD` |
+| `obsidian` | `#7E1ABD` | `violet` | `#AA26FB` | `lavender` | `#E0A9FD` |
+| `black` | `#000000` | `grey1` | `#191919` | `grey2` | `#343434` |
+| `grey3` | `#4E4E4E` | `grey4` | `#676767` | `grey5` | `#808080` |
+| `grey6` | `#9A9A9A` | `grey7` | `#B3B3B3` | `grey8` | `#CCCCCC` |
+| `grey9` | `#E6E6E6` | `white` | `#FFFFFF` | `red` | `#FF0000` |
+| `green` | `#00FF00` | `blue` | `#0000FF` | `darkred` | `#7F0000` |
+| `darkgreen` | `#007F00` | `darkblue` | `#00007F` | `yellow` | `#FFFF00` |
+| `cyan` | `#00FFFF` | `magenta` | `#FF00FF` | `lightyellow` | `#FFFF7F` |
+| `lightcyan` | `#7FFFFF` | `lightmagenta` | `#FF7FFF` | `210` | `#FF7F00` |
+| `120` | `#7FFF00` | `012` | `#007FFF` | `201` | `#FF007F` |
+| `021` | `#00FF7F` | `102` | `#7F00FF` | `211` | `#FF7F7F` |
+| `121` | `#7FFF7F` | `112` | `#7F7FFF` | `101` | `#7F007F` |
+| `110` | `#7F7F00` | `011` | `#007F7F` | `grey` | `#7F7F7F` |
 
 
 ## Groff Resources
@@ -141,10 +220,13 @@ os.exit(0)
 - add rule checks, means remember which commands have been set so far and report if mandatory commands are missing
 - same and next,prev level heading functions ???
 - learn about .DS FAM
-- learn about pre and post and escaping
+- learn about pre and post
 - learn about .NS S
-- implement .SH
 - Color can also be disabled with the -c command-line option.
 - automatic detection of tbl eqn images drawings graphs chemicals ..., manually turn on in config in case of text() was used
 - custom user cli call
 - option to generate roff file instead of PDF
+- rename `qparagraph()` ???
+- `$(YR)`, `$(DW)`, `$(TN)`, `$(AN)` are mentioned in the code but not defined by groff-ms, they print nothing
+- `!ul()` and `!bx()` still put a space before following punctuation, e.g. "text ,"
+- table columns after the first one look oddly aligned with the default format
