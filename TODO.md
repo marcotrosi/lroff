@@ -6,7 +6,6 @@
 
 ## Features
 
-- automatic detection of tbl eqn images drawings graphs chemicals ..., manually turn on in config in case of text() was used; in `render()` groff is always called with `-e -t -p -G`
 - custom user cli call
 - rule checks: option to treat lroff warnings as errors (`render()` returns `false`)
 - same and next,prev level heading functions ???

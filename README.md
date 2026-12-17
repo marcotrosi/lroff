@@ -5,7 +5,7 @@ A simple Lua lib to create PDFs using `groff -ms`.
 ## Dependencies
 
 - groff (1.23 or newer, uses `groff -Tpdf`)
-- grap (for graphs)
+- grap (only for graphs, it is not part of groff)
 - ghostscript (for EPS/PS images, they are converted to PDF with `ps2pdf`)
 
 ## Background
@@ -79,12 +79,31 @@ A bigger example showing all features, including a section of test cases, is
 With `format = "roff"` `render()` writes the generated roff file instead of a
 PDF, e.g. to look at it, edit it, or process it yourself. Converted EPS/PS
 images are stored next to it as `<name>.img1.pdf`, `<name>.img2.pdf`, ...,
-because the roff file refers to them. To create the PDF from the roff file,
-use the same command as `lroff`:
+because the roff file refers to them. The first line of the roff file is a
+comment with the command that creates the PDF, e.g.
 
 ```
-groff -Tpdf -U -ms -e -t -p -G output.roff > output.pdf
+.\" created by lroff, create the PDF with: groff -Tpdf -ms -t 'output.roff' > 'output.pdf'
 ```
+
+The command contains only the groff options the document needs, see
+[groff Options](#groff-options).
+
+
+### groff Options
+
+`render()` calls groff only with the options the document needs:
+
+| Option | Used when the document contains                    | Preprocessor     |
+|--------|----------------------------------------------------|------------------|
+| `-e`   | `math()`, or `.EQ` in `raw()`                      | eqn, math        |
+| `-t`   | `table()`, or `.TS` in `raw()`                     | tbl, tables      |
+| `-p`   | `.PS` in `raw()`                                   | pic, drawings    |
+| `-G`   | `.G1` in `raw()`                                   | grap, graphs     |
+| `-j`   | `.cstart` in `raw()`                               | chem, chemistry  |
+| `-U`   | `image()`                                          | unsafe mode, needed by `.PDFPIC` |
+
+So `grap` only has to be installed when a document contains graphs.
 
 
 ### Rule Checks

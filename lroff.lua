@@ -777,11 +777,35 @@ for name in pairs(Checks) do funcs[name] = wrap(name, funcs[name]) end
 for name in pairs(Body)   do funcs[name] = wrap(name, funcs[name]) end
 -- >>>
 
--- the command render() uses for format "pdf"; a file written with format "roff"
--- can be turned into a PDF with the same command (see README)
--- -U (unsafe mode) is needed by .PDFPIC, which calls pdfinfo to get the image size
--- TODO check if it makes more sense to add -e -t -p -G only when eqn, tbl, pic and grap are really needed
-local GroffCall = "groff -Tpdf -U -ms -e -t -p -G"
+-- groff preprocessors and the macro that starts their part of the document;
+-- only the needed ones are used, grap and chem produce pic code, groff then
+-- runs pic automatically
+local Preprocessors =
+{
+   { flag = "-e", macro = "EQ"     }, -- eqn:  math, math()
+   { flag = "-t", macro = "TS"     }, -- tbl:  tables, table()
+   { flag = "-p", macro = "PS"     }, -- pic:  drawings
+   { flag = "-G", macro = "G1"     }, -- grap: graphs
+   { flag = "-j", macro = "cstart" }, -- chem: chemical formulas
+}
+
+-- the groff command for a document; user text can not start a line with a
+-- macro, because escape() puts \& in front of a leading dot, so only lroff's
+-- own macros and raw() text are found
+local function groff_command(t, Roff)
+   local Flags = { "-Tpdf" }
+   if #t.Images > 0 then
+      table.insert(Flags, "-U") -- unsafe mode, .PDFPIC calls pdfinfo to get the image size
+   end
+   table.insert(Flags, "-ms")
+   local Text = "\n" .. Roff
+   for _,p in ipairs(Preprocessors) do
+      if Text:find("\n[.']" .. p.macro .. "%f[^%w]") then
+         table.insert(Flags, p.flag)
+      end
+   end
+   return "groff " .. table.concat(Flags, " ")
+end
 
 function funcs.render(t) -- <<<
 
@@ -824,13 +848,18 @@ function funcs.render(t) -- <<<
    if t.Config.toc then -- added here only, so that render() can be called more than once
       Roff = Roff .. "\n.TC\n"
    end
+   local Groff = groff_command(t, Roff)
 
-   -- format "roff": write the roff file as output, groff is not called
+   -- format "roff": write the roff file as output, groff is not called; the
+   -- first line is a comment with the command that creates the PDF
    if Format == "roff" then
       local Out_h, err = io.open(t.Config.output, "w")
       if not Out_h then
          return finish(false, "lroff error: could not write output file '" .. t.Config.output .. "': " .. tostring(err) .. "\n")
       end
+      local Pdf = t.Config.output:gsub("%.roff$", "") .. ".pdf"
+      Out_h:write(string.format('.\\" created by lroff, create the PDF with: %s %s > %s\n',
+         Groff, shellquote(t.Config.output), shellquote(Pdf)))
       Out_h:write(Roff)
       Out_h:close()
       return finish(true, "")
@@ -852,7 +881,7 @@ function funcs.render(t) -- <<<
    table.insert(TmpFiles, ErrFile)
    table.insert(TmpFiles, PdfFile)
    local Call = string.format("{ %s %s > %s; } 2> %s",
-      GroffCall, shellquote(t.Config.tmpfile), shellquote(PdfFile), shellquote(ErrFile))
+      Groff, shellquote(t.Config.tmpfile), shellquote(PdfFile), shellquote(ErrFile))
    local ok = execute(Call)
    local Messages = readfile(ErrFile)
 
