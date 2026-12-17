@@ -671,6 +671,112 @@ function funcs:nofillcolor() -- <<<
    table.insert(self.Lines, "\n.fcolor default\n") -- without argument groff would restore the previous color
 end -- >>>
 
+-- rule checks <<<
+-- Some functions must be called in a certain order, otherwise groff reports
+-- errors (in roff terms) or the layout is silently wrong, e.g. a title in the
+-- middle of the text. The checks below report such mistakes as lroff warnings
+-- with the file and line of the call; render() returns them with its messages.
+
+local OwnSource = debug.getinfo(1, "S").source
+
+local function caller() -- "file:line" of the first caller outside of lroff.lua
+   for level = 3, 50 do
+      local info = debug.getinfo(level, "Sl")
+      if not info then break end
+      if info.source ~= OwnSource then
+         return info.short_src .. ":" .. tostring(info.currentline)
+      end
+   end
+   return "?"
+end
+
+local function warn(t, message)
+   table.insert(t.Warnings, string.format("lroff warning: %s: %s\n", caller(), message))
+end
+
+-- functions that put content on the page; the value is the position of the
+-- text argument for functions that only output something when a text is given
+local Body =
+{
+   heading=true, subheading=true, paragraph=true, fparagraph=true, hparagraph=true,
+   quote=true, qparagraph=true, text=true, code=true, image=true, math=true,
+   table=true, list=true, blist=true, hlist=true, nlist=true, Nlist=true,
+   alist=true, Alist=true, rlist=true, Rlist=true, dlist=true, Dlist=true,
+   roman=true, bold=true, italic=true, bolditalic=true, mono=true,
+   underline=true, boxed=true, super=true, sub=true, newpage=true, toc=true,
+   larger=1, smaller=1, setcolor=2, setfillcolor=2,
+}
+for level = 1, 9 do Body["heading" .. level] = true end
+
+local function before_text(t, name)
+   if t.State.body then
+      warn(t, string.format("%s() must be called before any text, but %s() was called before", name, t.State.body))
+   end
+end
+
+local Checks = {}
+
+function Checks.report(t)
+   local s = t.State.seen
+   if s.title or s.author or s.institution or s.abstract or t.State.body then
+      warn(t, "report() must be called first, before title(), author(), institution(), abstract() and any text")
+   end
+end
+
+function Checks.title(t)
+   if t.State.seen.title then warn(t, "title() can only be called once") end
+   before_text(t, "title")
+end
+
+function Checks.author(t)
+   if not t.State.seen.title then warn(t, "author() needs title() before it") end
+   before_text(t, "author")
+end
+
+function Checks.institution(t)
+   if not t.State.seen.author then warn(t, "institution() needs author() before it") end
+   before_text(t, "institution")
+end
+
+function Checks.abstract(t)
+   if not t.State.seen.title then warn(t, "abstract() needs title() before it") end
+   if t.State.seen.abstract then warn(t, "abstract() can only be called once") end
+   before_text(t, "abstract")
+end
+
+-- checks that can only be done at the end, called by render()
+local function final_checks(t)
+   local Warnings = {}
+   if t.State.seen.report and not t.State.seen.title then
+      table.insert(Warnings, "lroff warning: report() needs a title()\n")
+   end
+   return table.concat(Warnings)
+end
+
+-- wrap the functions with the checks; lroff functions call each other, e.g.
+-- blist() calls list(), so only the outermost call is checked and recorded
+local function wrap(name, f)
+   return function(t, ...)
+      local State = t.State
+      if State.depth == 0 then
+         if Checks[name] then Checks[name](t, ...) end
+         local b = Body[name]
+         if not State.body and (b == true or (b and select(b, ...) ~= nil)) then
+            State.body = name
+         end
+         State.seen[name] = true
+      end
+      State.depth = State.depth + 1
+      local r1, r2 = f(t, ...)
+      State.depth = State.depth - 1
+      return r1, r2
+   end
+end
+
+for name in pairs(Checks) do funcs[name] = wrap(name, funcs[name]) end
+for name in pairs(Body)   do funcs[name] = wrap(name, funcs[name]) end
+-- >>>
+
 -- the command render() uses for format "pdf"; a file written with format "roff"
 -- can be turned into a PDF with the same command (see README)
 -- -U (unsafe mode) is needed by .PDFPIC, which calls pdfinfo to get the image size
@@ -680,16 +786,17 @@ local GroffCall = "groff -Tpdf -U -ms -e -t -p -G"
 function funcs.render(t) -- <<<
 
    local Format = t.Config.format
-   if Format ~= "pdf" and Format ~= "roff" then
-      return false, "lroff error: unknown format '" .. tostring(Format) .. "', use \"pdf\" or \"roff\"\n"
-   end
-
    local TmpFiles = {}  -- deleted at the end, unless the config option keep is true
    local function finish(ok, message)
       if not t.Config.keep then
          for _,f in ipairs(TmpFiles) do os.remove(f) end
       end
-      return ok, message
+      -- lroff warnings first, they explain groff errors that may follow
+      return ok, table.concat(t.Warnings) .. final_checks(t) .. message
+   end
+
+   if Format ~= "pdf" and Format ~= "roff" then
+      return finish(false, "lroff error: unknown format '" .. tostring(Format) .. "', use \"pdf\" or \"roff\"\n")
    end
 
    -- check and convert the images
@@ -776,7 +883,9 @@ function lroff.new(cfg) -- <<<
    Doc.Config.toc     = Cfg.toc     or false
    Doc.Config.keep    = Cfg.keep    or false -- keep temporary files, e.g. to look at the roff file
 
-   Doc.Images = {}
+   Doc.Images   = {}
+   Doc.Warnings = {}                           -- lroff warnings from the rule checks
+   Doc.State    = { seen = {}, depth = 0 }     -- for the rule checks
 
    Doc.__index = funcs
 

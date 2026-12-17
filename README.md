@@ -87,6 +87,31 @@ groff -Tpdf -U -ms -e -t -p -G output.roff > output.pdf
 ```
 
 
+### Rule Checks
+
+Some functions must be called in a certain order. `lroff` checks it and
+reports mistakes as warnings with the file and line of the call, e.g.
+
+```
+lroff warning: mydoc.lua:12: author() needs title() before it
+```
+
+The warnings are returned by `render()` together with groff's messages, the
+PDF is still created. The rules are:
+
+- `report()` must be called first, before `title()`, `author()`, `institution()`, `abstract()` and any text, and it needs a `title()`
+- `title()` can only be called once
+- `author()` needs `title()` before it
+- `institution()` needs `author()` before it
+- `abstract()` needs `title()` before it and can only be called once
+- `title()`, `author()`, `institution()` and `abstract()` must be called before any text
+
+"Any text" means every function that puts something on the page, e.g.
+headings, paragraphs, lists, tables, images, code and the font functions.
+`raw()` does not count, because `lroff` does not know what it contains, and
+neither do `date()`, `setdate()`, `defcolor()` and `setcolor()` without text.
+
+
 ## Text
 
 All text given to `lroff` functions is printed as it is: double quotes,
@@ -133,7 +158,7 @@ Arguments in `[ ]` are optional. The suffix of an argument name tells its type: 
 | Support | Function                                           | Macro                      | Description                                                                                                   |
 |---------|----------------------------------------------------|----------------------------|---------------------------------------------------------------------------------------------------------------|
 | 🟢⚪️⚪️  | `new([cfg_t])`                                     |                            | Create a new document, see [Configuration](#configuration)                                                    |
-| 🟢⚪️⚪️  | `render()`                                         |                            | Create the PDF. Returns `true` and possible groff warnings, or `false` and an error message. On error an existing output file is not changed. Temporary files are removed afterwards, see `keep` |
+| 🟢⚪️⚪️  | `render()`                                         |                            | Create the PDF. Returns `true` and possible warnings (from `lroff`'s [rule checks](#rule-checks) and from groff), or `false` and an error message. On error an existing output file is not changed. Temporary files are removed afterwards, see `keep` |
 | 🟢⚪️⚪️  | `raw(roff_s)`                                      | any roff code              | Raw roff code, not escaped, for anything `lroff` does not support yet                                         |
 | 🟢⚪️⚪️  | `text(text_s)`                                     |                            | Text on a new line, without starting a new paragraph                                                          |
 | 🟢⚪️⚪️  | `report([no_repeat_b])`                            | `.RP [no]`                 | Report style: title, author, institution, abstract and date go on a separate cover page. They are repeated at the top of page 1, unless `no_repeat_b` is `true`. Must be called before `title()` |

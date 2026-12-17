@@ -8,7 +8,7 @@
 
 - automatic detection of tbl eqn images drawings graphs chemicals ..., manually turn on in config in case of text() was used; in `render()` groff is always called with `-e -t -p -G`
 - custom user cli call
-- add rule checks, means remember which commands have been set so far and report if mandatory commands are missing, e.g. `report()` must come before `title()` and before any text
+- rule checks: option to treat lroff warnings as errors (`render()` returns `false`)
 - same and next,prev level heading functions ???
 - `image()`: automatic conversion of other image formats (PNG, JPG, ...), e.g. with ImageMagick
 - `math()`: also test eqn2graph and insert the result as image
