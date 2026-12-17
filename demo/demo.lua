@@ -313,7 +313,7 @@ d:raw "red and a very"
 d:setcolor("green", "green")
 d:raw "green"
 
-d:paragraph [[some text may have colored words like #pink(!bo(RED)) !bo(#120(GREEN)) #blue(BLUE).]] -- TODO fix newline issue
+d:paragraph [[some text may have colored words like #pink(!bo(RED)) !bo(#120(GREEN)) #blue(BLUE).]]
 
 d:heading2 "Drawings"
 d:raw [[
@@ -428,6 +428,12 @@ d:table
    { ".dot"        , "leading dot visible"          },
    { "!bo(bold)"   , "the word bold in bold"        },
 }
+
+d:heading2 "Image with Height Only"
+
+d:paragraph [[Expected: the image is 1 inch (2.54 cm) high, with the same proportions as the image in the Images section.]]
+
+d:image("helloworld.eps", {height="1i"})
 
 d:heading2 "Fill Color"
 

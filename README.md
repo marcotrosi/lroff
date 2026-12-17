@@ -67,11 +67,24 @@ A bigger example showing all features, including a section of test cases, is
 
 | Field     | Default        | Description                                                                    |
 |-----------|----------------|--------------------------------------------------------------------------------|
-| `output`  | `"output.pdf"` | Name of the PDF file to create                                                 |
+| `output`  | `"output.pdf"` or `"output.roff"` | Name of the file to create, the default depends on `format` |
 | `toc`     | `false`        | `true` adds a table of contents at the end, and headings get entries in it     |
 | `tmpfile` | unique name    | Base name of the temporary files (roff file, converted images, groff output). By default a new unique name per document, from `os.tmpname()` |
 | `keep`    | `false`        | `true` keeps the temporary files after `render()`, e.g. to look at the generated roff file |
-| `format`  | `"pdf"`        | Output format, only `"pdf"` is supported so far                                |
+| `format`  | `"pdf"`        | `"pdf"` creates a PDF, `"roff"` only writes the roff file, see [Roff Output](#roff-output) |
+
+
+### Roff Output
+
+With `format = "roff"` `render()` writes the generated roff file instead of a
+PDF, e.g. to look at it, edit it, or process it yourself. Converted EPS/PS
+images are stored next to it as `<name>.img1.pdf`, `<name>.img2.pdf`, ...,
+because the roff file refers to them. To create the PDF from the roff file,
+use the same command as `lroff`:
+
+```
+groff -Tpdf -U -ms -e -t -p -G output.roff > output.pdf
+```
 
 
 ## Text
@@ -151,7 +164,7 @@ Arguments in `[ ]` are optional. The suffix of an argument name tells its type: 
 | 🟢⚪️⚪️  | `dlist(list_t)`                                    | `.RS / .RE, .IP`           | Number list `1)`                                                                                              |
 | 🟢⚪️⚪️  | `Dlist(list_t)`                                    | `.RS / .RE, .IP`           | Number list with leading zeros, so all numbers have the same width, e.g. `01)` to `10)` in a list with 10 items |
 | 🟢⚪️⚪️  | `code(code_s)`                                     | `.KS / .KE`, `.B1 / .B2`   | Source code in a box, every line kept as it is                                                                |
-| 🟢⚪️⚪️  | `image(file_s [, cfg_t])`                          | `.PDFPIC`                  | Image. PDF files are embedded directly, EPS/PS files are converted to PDF first. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation like `"3c"`), `width`, `height` (only together with `width`). A missing or unconvertible image is reported by `render()` |
+| 🟢⚪️⚪️  | `image(file_s [, cfg_t])`                          | `.PDFPIC`                  | Image. PDF files are embedded directly, EPS/PS files are converted to PDF first. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation like `"3c"`), `width`, `height`. The proportions are always kept: with only `width` or only `height` the other one follows, with both the image gets as large as possible within both. Without size the image gets its natural width, at most the line width. Image paths must not contain spaces, a limitation of groff's `.PDFPIC` (converted EPS/PS files are not affected). A missing or unconvertible image is reported by `render()` |
 | 🟢⚪️⚪️  | `math(eqn_s [, cfg_t])`                            | `.EQ / .EN`                | Math formula in _eqn_ syntax. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation), `label` |
 | 🟢⚪️⚪️  | `table(table_t [, cfg_t])`                         | `.TS / .TE`                | Table from a table of rows. `cfg_t` fields: `options` (_tbl_ options as string or table, default `allbox`), `format` (table of _tbl_ format lines). With the default options and format the table spans the full width, the first row is bold and centered, the other rows are roman and left aligned |
 | 🟢⚪️⚪️  | `roman(text_s [, post_s [, pre_s]])`               | `.R`                       | Roman (normal) font                                                                                           |

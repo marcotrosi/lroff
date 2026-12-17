@@ -504,9 +504,13 @@ function funcs.image(t, s, cfg) -- TODO automatic conversion on non-eps files us
       elseif cfg.align then
          Alignment = "-I " .. cfg.align
       end
-      Width  = cfg.width  or ""
-      if cfg.width then -- height can only be given if the width is given TODO check if it works by spaces cause with math it works too
-         Height = cfg.height or ""
+      Width  = cfg.width
+      Height = cfg.height
+      if Height and not Width then
+         -- .PDFPIC takes the height only after a width; the height is a maximum
+         -- and the aspect ratio is always kept, so with the line length as
+         -- width the height decides the size
+         Width = "\\n[.l]u"
       end
    end
 
@@ -517,7 +521,17 @@ function funcs.image(t, s, cfg) -- TODO automatic conversion on non-eps files us
    local Image = { file = File }
    table.insert(t.Images, Image)
    if Ext == "eps" or Ext == "ps" then
-      Image.pdf = string.format("%s.img%d.pdf", t.Config.tmpfile, #t.Images)
+      -- with format "roff" the converted images are kept next to the roff
+      -- file, because the roff file refers to them, otherwise they are
+      -- temporary files
+      local Base = t.Config.tmpfile
+      if t.Config.format == "roff" then
+         -- .PDFPIC can not handle spaces in file names, so replace them in
+         -- the file name part (a directory with spaces is reported by render())
+         local Dir, Name = t.Config.output:gsub("%.roff$", ""):match("^(.-)([^/]*)$")
+         Base = Dir .. Name:gsub("%s", "_")
+      end
+      Image.pdf = string.format("%s.img%d.pdf", Base, #t.Images)
    end
 
    table.insert(t.Lines, string.format("\n.PDFPIC %s %s %s %s\n", Alignment, Image.pdf or File, Width or "", Height or ""))
@@ -657,7 +671,18 @@ function funcs:nofillcolor() -- <<<
    table.insert(self.Lines, "\n.fcolor default\n") -- without argument groff would restore the previous color
 end -- >>>
 
+-- the command render() uses for format "pdf"; a file written with format "roff"
+-- can be turned into a PDF with the same command (see README)
+-- -U (unsafe mode) is needed by .PDFPIC, which calls pdfinfo to get the image size
+-- TODO check if it makes more sense to add -e -t -p -G only when eqn, tbl, pic and grap are really needed
+local GroffCall = "groff -Tpdf -U -ms -e -t -p -G"
+
 function funcs.render(t) -- <<<
+
+   local Format = t.Config.format
+   if Format ~= "pdf" and Format ~= "roff" then
+      return false, "lroff error: unknown format '" .. tostring(Format) .. "', use \"pdf\" or \"roff\"\n"
+   end
 
    local TmpFiles = {}  -- deleted at the end, unless the config option keep is true
    local function finish(ok, message)
@@ -669,13 +694,16 @@ function funcs.render(t) -- <<<
 
    -- check and convert the images
    for _,img in ipairs(t.Images) do
+      if (img.pdf or img.file):find("%s") then
+         return finish(false, "lroff error: image path '" .. (img.pdf or img.file) .. "' contains spaces, which groff's .PDFPIC does not support\n")
+      end
       local h = io.open(img.file, "r")
       if not h then
          return finish(false, "lroff error: image file '" .. img.file .. "' not found\n")
       end
       h:close()
       if img.pdf then
-         table.insert(TmpFiles, img.pdf)
+         if Format == "pdf" then table.insert(TmpFiles, img.pdf) end
          local Call = string.format("ps2pdf -dEPSCrop %s %s > /dev/null 2>&1", shellquote(img.file), shellquote(img.pdf))
          if not execute(Call) then
             return finish(false, "lroff error: could not convert image '" .. img.file .. "' to PDF (is ghostscript installed?)\n")
@@ -683,31 +711,41 @@ function funcs.render(t) -- <<<
       end
    end
 
-   -- write the roff file
+   -- the roff document; an empty line at the start would count as text and
+   -- start the first page, then macros like .RP that must come first would fail
+   local Roff = table.concat(t.Lines):gsub("^\n+", "")
+   if t.Config.toc then -- added here only, so that render() can be called more than once
+      Roff = Roff .. "\n.TC\n"
+   end
+
+   -- format "roff": write the roff file as output, groff is not called
+   if Format == "roff" then
+      local Out_h, err = io.open(t.Config.output, "w")
+      if not Out_h then
+         return finish(false, "lroff error: could not write output file '" .. t.Config.output .. "': " .. tostring(err) .. "\n")
+      end
+      Out_h:write(Roff)
+      Out_h:close()
+      return finish(true, "")
+   end
+
+   -- format "pdf": write the roff file as temporary file
    local TmpFile_h, err = io.open(t.Config.tmpfile, "w")
    if not TmpFile_h then
       return finish(false, "lroff error: could not open lroff temporary file '" .. t.Config.tmpfile .. "' for writing: " .. tostring(err) .. "\n")
    end
    table.insert(TmpFiles, t.Config.tmpfile)
-
-   -- an empty line at the start would count as text and start the first page,
-   -- then macros like .RP that must come first would fail
-   TmpFile_h:write((table.concat(t.Lines):gsub("^\n+", "")))
-   if t.Config.toc then -- written to the file only, so that render() can be called more than once
-      TmpFile_h:write("\n.TC\n")
-   end
+   TmpFile_h:write(Roff)
    TmpFile_h:close()
 
    -- run groff, the PDF is first written to a temporary file, so that a
    -- failing run does not destroy an existing output file
-   -- -U (unsafe mode) is needed by .PDFPIC, which calls pdfinfo to get the image size
-   -- TODO check if it makes more sense to add -e -t -p -G only when eqn, tbl, pic and grap are really needed
    local ErrFile = t.Config.tmpfile .. ".err"
    local PdfFile = t.Config.tmpfile .. ".pdf"
    table.insert(TmpFiles, ErrFile)
    table.insert(TmpFiles, PdfFile)
-   local Call = string.format("{ groff -Tpdf -U -ms -e -t -p -G %s > %s; } 2> %s",
-      shellquote(t.Config.tmpfile), shellquote(PdfFile), shellquote(ErrFile))
+   local Call = string.format("{ %s %s > %s; } 2> %s",
+      GroffCall, shellquote(t.Config.tmpfile), shellquote(PdfFile), shellquote(ErrFile))
    local ok = execute(Call)
    local Messages = readfile(ErrFile)
 
