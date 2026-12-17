@@ -69,7 +69,8 @@ A bigger example showing all features, including a section of test cases, is
 |-----------|----------------|--------------------------------------------------------------------------------|
 | `output`  | `"output.pdf"` | Name of the PDF file to create                                                 |
 | `toc`     | `false`        | `true` adds a table of contents at the end, and headings get entries in it     |
-| `tmpfile` | `"/tmp/l.roff"`| Temporary roff file given to groff; converted images are stored next to it     |
+| `tmpfile` | unique name    | Base name of the temporary files (roff file, converted images, groff output). By default a new unique name per document, from `os.tmpname()` |
+| `keep`    | `false`        | `true` keeps the temporary files after `render()`, e.g. to look at the generated roff file |
 | `format`  | `"pdf"`        | Output format, only `"pdf"` is supported so far                                |
 
 
@@ -114,7 +115,7 @@ Arguments in `[ ]` are optional. The suffix of an argument name tells its type: 
 | Support | Function                                           | Macro                      | Description                                                                                                   |
 |---------|----------------------------------------------------|----------------------------|---------------------------------------------------------------------------------------------------------------|
 | 🟢⚪️⚪️  | `new([cfg_t])`                                     |                            | Create a new document, see [Configuration](#configuration)                                                    |
-| 🟢⚪️⚪️  | `render()`                                         |                            | Create the PDF. Returns `true` and possible groff warnings, or `false` and an error message                   |
+| 🟢⚪️⚪️  | `render()`                                         |                            | Create the PDF. Returns `true` and possible groff warnings, or `false` and an error message. On error an existing output file is not changed. Temporary files are removed afterwards, see `keep` |
 | 🟢⚪️⚪️  | `raw(roff_s)`                                      | any roff code              | Raw roff code, not escaped, for anything `lroff` does not support yet                                         |
 | 🟢⚪️⚪️  | `text(text_s)`                                     |                            | Text on a new line, without starting a new paragraph                                                          |
 | 🟢⚪️⚪️  | `report([no_repeat_b])`                            | `.RP [no]`                 | Report style: title, author, institution, abstract and date go on a separate cover page. They are repeated at the top of page 1, unless `no_repeat_b` is `true`. Must be called before `title()` |
@@ -145,7 +146,7 @@ Arguments in `[ ]` are optional. The suffix of an argument name tells its type: 
 | 🟢⚪️⚪️  | `dlist(list_t)`                                    | `.RS / .RE, .IP`           | Number list `1)`                                                                                              |
 | 🟢⚪️⚪️  | `Dlist(list_t)`                                    | `.RS / .RE, .IP`           | Number list with leading zeros, so all numbers have the same width, e.g. `01)` to `10)` in a list with 10 items |
 | 🟢⚪️⚪️  | `code(code_s)`                                     | `.KS / .KE`, `.B1 / .B2`   | Source code in a box, every line kept as it is                                                                |
-| 🟢⚪️⚪️  | `image(file_s [, cfg_t])`                          | `.PDFPIC`                  | Image. PDF files are embedded directly, EPS/PS files are converted to PDF first. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation like `"3c"`), `width`, `height` (only together with `width`). Returns `false` and an error message if the image can not be used |
+| 🟢⚪️⚪️  | `image(file_s [, cfg_t])`                          | `.PDFPIC`                  | Image. PDF files are embedded directly, EPS/PS files are converted to PDF first. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation like `"3c"`), `width`, `height` (only together with `width`). A missing or unconvertible image is reported by `render()` |
 | 🟢⚪️⚪️  | `math(eqn_s [, cfg_t])`                            | `.EQ / .EN`                | Math formula in _eqn_ syntax. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation), `label` |
 | 🟢⚪️⚪️  | `table(table_t [, cfg_t])`                         | `.TS / .TE`                | Table from a table of rows. `cfg_t` fields: `options` (_tbl_ options as string or table, default `allbox expand`), `format` (table of _tbl_ format lines, default bold centered first row, then left aligned) |
 | 🟢⚪️⚪️  | `roman(text_s [, post_s [, pre_s]])`               | `.R`                       | Roman (normal) font                                                                                           |

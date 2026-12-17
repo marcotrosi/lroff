@@ -93,12 +93,18 @@ local function execute(cmd) -- run a shell command, return true on success (Lua 
    return a == true, code
 end
 
-local function readfile(path) -- return file content or empty string
-   local h = io.open(path, "r")
+local function readfile(path, mode) -- return file content or empty string
+   local h = io.open(path, mode or "r")
    if not h then return "" end
    local content = h:read("*a")
    h:close()
    return content
+end
+
+local function tmpname() -- unique name for the temporary files of a document
+   local name = os.tmpname() -- creates an empty file, which is not needed
+   os.remove(name)
+   return name
 end
 
 -- make user text safe for roff, so that it is printed as it is
@@ -544,26 +550,17 @@ function funcs.image(t, s, cfg) -- TODO automatic conversion on non-eps files us
       end
    end
 
-   -- groff -Tpdf can only embed PDF images, so convert EPS/PS files with ghostscript
-   local File = s or ""
+   -- groff -Tpdf can only embed PDF images, EPS/PS files are converted with
+   -- ghostscript in render(), here the image is only remembered
+   local File = tostring(s or "")
    local Ext  = string.lower(string.match(File, "%.(%w+)$") or "")
+   local Image = { file = File }
+   table.insert(t.Images, Image)
    if Ext == "eps" or Ext == "ps" then
-      t.ImageCount = (t.ImageCount or 0) + 1
-      local PdfFile = string.format("%s.img%d.pdf", t.Config.tmpfile, t.ImageCount)
-      local h = io.open(File, "r")
-      if not h then
-         return false, "lroff error: image file '" .. File .. "' not found\n"
-      end
-      h:close()
-      local Call = string.format("ps2pdf -dEPSCrop %s %s > /dev/null 2>&1", shellquote(File), shellquote(PdfFile))
-      if not execute(Call) then
-         return false, "lroff error: could not convert image '" .. File .. "' to PDF (is ghostscript installed?)\n"
-      end
-      File = PdfFile
+      Image.pdf = string.format("%s.img%d.pdf", t.Config.tmpfile, #t.Images)
    end
 
-   table.insert(t.Lines, string.format("\n.PDFPIC %s %s %s %s\n", Alignment, File, Width or "", Height or ""))
-   return true
+   table.insert(t.Lines, string.format("\n.PDFPIC %s %s %s %s\n", Alignment, Image.pdf or File, Width or "", Height or ""))
 end -- >>>
 
 function funcs.math(t, s, cfg) -- TODO also test eqn2graph and insert image <<<
@@ -693,11 +690,36 @@ end -- >>>
 
 function funcs.render(t) -- <<<
 
-   local TmpFile_h, err = io.open(t.Config.tmpfile, "w")
-
-   if not TmpFile_h then
-      return false, "lroff error: could not open lroff temporary file '" .. t.Config.tmpfile .. "' for writing: " .. tostring(err) .. "\n"
+   local TmpFiles = {}  -- deleted at the end, unless the config option keep is true
+   local function finish(ok, message)
+      if not t.Config.keep then
+         for _,f in ipairs(TmpFiles) do os.remove(f) end
+      end
+      return ok, message
    end
+
+   -- check and convert the images
+   for _,img in ipairs(t.Images) do
+      local h = io.open(img.file, "r")
+      if not h then
+         return finish(false, "lroff error: image file '" .. img.file .. "' not found\n")
+      end
+      h:close()
+      if img.pdf then
+         table.insert(TmpFiles, img.pdf)
+         local Call = string.format("ps2pdf -dEPSCrop %s %s > /dev/null 2>&1", shellquote(img.file), shellquote(img.pdf))
+         if not execute(Call) then
+            return finish(false, "lroff error: could not convert image '" .. img.file .. "' to PDF (is ghostscript installed?)\n")
+         end
+      end
+   end
+
+   -- write the roff file
+   local TmpFile_h, err = io.open(t.Config.tmpfile, "w")
+   if not TmpFile_h then
+      return finish(false, "lroff error: could not open lroff temporary file '" .. t.Config.tmpfile .. "' for writing: " .. tostring(err) .. "\n")
+   end
+   table.insert(TmpFiles, t.Config.tmpfile)
 
    -- an empty line at the start would count as text and start the first page,
    -- then macros like .RP that must come first would fail
@@ -707,19 +729,33 @@ function funcs.render(t) -- <<<
    end
    TmpFile_h:close()
 
+   -- run groff, the PDF is first written to a temporary file, so that a
+   -- failing run does not destroy an existing output file
    -- -U (unsafe mode) is needed by .PDFPIC, which calls pdfinfo to get the image size
    -- TODO check if it makes more sense to add -e -t -p -G only when eqn, tbl, pic and grap are really needed
    local ErrFile = t.Config.tmpfile .. ".err"
+   local PdfFile = t.Config.tmpfile .. ".pdf"
+   table.insert(TmpFiles, ErrFile)
+   table.insert(TmpFiles, PdfFile)
    local Call = string.format("{ groff -Tpdf -U -ms -e -t -p -G %s > %s; } 2> %s",
-      shellquote(t.Config.tmpfile), shellquote(t.Config.output), shellquote(ErrFile))
+      shellquote(t.Config.tmpfile), shellquote(PdfFile), shellquote(ErrFile))
    local ok = execute(Call)
    local Messages = readfile(ErrFile)
-   os.remove(ErrFile)
 
    if not ok then
-      return false, "lroff error: groff failed:\n" .. Messages
+      return finish(false, "lroff error: groff failed:\n" .. Messages)
    end
-   return true, Messages -- Messages may contain groff warnings
+
+   -- copy the PDF to the output file
+   local Pdf = readfile(PdfFile, "rb")
+   local Out_h, err = io.open(t.Config.output, "wb")
+   if not Out_h then
+      return finish(false, "lroff error: could not write output file '" .. t.Config.output .. "': " .. tostring(err) .. "\n")
+   end
+   Out_h:write(Pdf)
+   Out_h:close()
+
+   return finish(true, Messages) -- Messages may contain groff warnings
 end -- >>>
 
 function lroff.new(cfg) -- <<<
@@ -729,8 +765,11 @@ function lroff.new(cfg) -- <<<
 
    Doc.Config.format  = Cfg.format  or "pdf"
    Doc.Config.output  = Cfg.output  or "output." .. Doc.Config.format
-   Doc.Config.tmpfile = Cfg.tmpfile or "/tmp/l.roff" -- TODO ??? should I use os.getenv('TMP') ???
+   Doc.Config.tmpfile = Cfg.tmpfile or tmpname()
    Doc.Config.toc     = Cfg.toc     or false
+   Doc.Config.keep    = Cfg.keep    or false -- keep temporary files, e.g. to look at the roff file
+
+   Doc.Images = {}
 
    Doc.__index = funcs
 
