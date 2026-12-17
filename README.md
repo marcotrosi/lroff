@@ -7,6 +7,8 @@ A simple Lua lib to create PDFs using `groff -ms`.
 - groff (1.23 or newer, uses `groff -Tpdf`)
 - grap (only for graphs, it is not part of groff)
 - ghostscript (for EPS/PS images, they are converted to PDF with `ps2pdf`)
+- ImageMagick or GraphicsMagick (for PNG, JPG, GIF, TIFF, BMP and WebP images, they are converted to PDF; on macOS the built-in `sips` is used when neither is installed)
+- poppler's `pdfinfo` or ImageMagick's `identify` (for all images, groff's `.PDFPIC` reads the image size with it)
 
 ## Background
 
@@ -226,7 +228,7 @@ Arguments in `[ ]` are optional. The suffix of an argument name tells its type: 
 | 🟢⚪️⚪️  | `dlist(list_t)`                                    | `.RS / .RE, .IP`           | Number list `1)`                                                                                              |
 | 🟢⚪️⚪️  | `Dlist(list_t)`                                    | `.RS / .RE, .IP`           | Number list with leading zeros, so all numbers have the same width, e.g. `01)` to `10)` in a list with 10 items |
 | 🟢⚪️⚪️  | `code(code_s)`                                     | `.KS / .KE`, `.B1 / .B2`   | Source code in a box, every line kept as it is                                                                |
-| 🟢⚪️⚪️  | `image(file_s [, cfg_t])`                          | `.PDFPIC`                  | Image. PDF files are embedded directly, EPS/PS files are converted to PDF first. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation like `"3c"`), `width`, `height`. The proportions are always kept: with only `width` or only `height` the other one follows, with both the image gets as large as possible within both. Without size the image gets its natural width, at most the line width. Image paths must not contain spaces, a limitation of groff's `.PDFPIC` (converted EPS/PS files are not affected). A missing or unconvertible image is reported by `render()` |
+| 🟢⚪️⚪️  | `image(file_s [, cfg_t])`                          | `.PDFPIC`                  | Image. PDF files are embedded directly, EPS/PS and PNG/JPG/GIF/TIFF/BMP/WebP files are converted to PDF first (see dependencies). `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation like `"3c"`), `width`, `height`. The proportions are always kept: with only `width` or only `height` the other one follows, with both the image gets as large as possible within both. Without size the image gets its natural width, at most the line width. Image paths must not contain spaces, a limitation of groff's `.PDFPIC` (converted images are not affected). A missing or unconvertible image is reported by `render()` |
 | 🟢⚪️⚪️  | `math(eqn_s [, cfg_t])`                            | `.EQ / .EN`                | Math formula in _eqn_ syntax. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation), `label` |
 | 🟢⚪️⚪️  | `table(table_t [, cfg_t])`                         | `.TS / .TE`                | Table from a table of rows. `cfg_t` fields: `options` (_tbl_ options as string or table, default `allbox`), `format` (table of _tbl_ format lines). With the default options and format the table spans the full width, the first row is bold and centered, the other rows are roman and left aligned |
 | 🟢⚪️⚪️  | `roman(text_s [, post_s [, pre_s]])`               | `.R`                       | Roman (normal) font                                                                                           |

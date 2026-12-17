@@ -490,7 +490,52 @@ function funcs.code(t, s) -- <<<
    table.insert(t.Lines, string.format("\n\n.KS\n.B1\n.SM\n.CW\n.nf\n%s\n.fi\n.NL\n.B2\n.KE\n", Code))
 end -- >>>
 
-function funcs.image(t, s, cfg) -- TODO automatic conversion on non-eps files using imagemagick <<<
+-- image conversion <<<
+-- groff -Tpdf can only embed PDF images, so other formats are converted to PDF
+
+-- file extensions of the images that are converted, and how
+local ImageKinds =
+{
+   eps = "ps", ps = "ps",                                          -- with ghostscript
+   png = "raster", jpg = "raster", jpeg = "raster", gif = "raster", -- with one of the
+   tif = "raster", tiff = "raster", bmp = "raster", webp = "raster",-- RasterConverters
+}
+
+-- programs for raster images, tried in this order until one succeeds; e.g.
+-- some Linux distributions forbid ImageMagick to write PDFs, then the next is used
+local RasterConverters =
+{
+   { program = "magick",  call = "magick %s %s"                   }, -- ImageMagick 7
+   { program = "convert", call = "convert %s %s"                  }, -- ImageMagick 6
+   { program = "gm",      call = "gm convert %s %s"               }, -- GraphicsMagick
+   { program = "sips",    call = "sips -s format pdf %s --out %s" }, -- macOS, always installed there
+}
+
+local function convert_image(img) -- returns true, or false and an error message
+   local From, To = shellquote(img.file), shellquote(img.pdf)
+   if img.kind == "ps" then
+      if execute(string.format("ps2pdf -dEPSCrop %s %s > /dev/null 2>&1", From, To)) then
+         return true
+      end
+      return false, "lroff error: could not convert image '" .. img.file .. "' to PDF (is ghostscript installed?)\n"
+   end
+   local Tried = {}
+   for _,c in ipairs(RasterConverters) do
+      if execute("command -v " .. c.program .. " > /dev/null 2>&1") then
+         if execute(string.format(c.call, From, To) .. " > /dev/null 2>&1") then
+            return true
+         end
+         table.insert(Tried, c.program)
+      end
+   end
+   if #Tried == 0 then
+      return false, "lroff error: could not convert image '" .. img.file .. "' to PDF, no converter found (install ImageMagick or GraphicsMagick)\n"
+   end
+   return false, "lroff error: could not convert image '" .. img.file .. "' to PDF, tried " .. table.concat(Tried, ", ") .. " (is it a valid image?)\n"
+end
+-- >>>
+
+function funcs.image(t, s, cfg) -- <<<
    local Alignment = ""
    local Width
    local Height
@@ -514,13 +559,13 @@ function funcs.image(t, s, cfg) -- TODO automatic conversion on non-eps files us
       end
    end
 
-   -- groff -Tpdf can only embed PDF images, EPS/PS files are converted with
-   -- ghostscript in render(), here the image is only remembered
+   -- groff -Tpdf can only embed PDF images, other formats are converted in
+   -- render() (see convert_image()), here the image is only remembered
    local File = tostring(s or "")
    local Ext  = string.lower(string.match(File, "%.(%w+)$") or "")
-   local Image = { file = File }
+   local Image = { file = File, kind = ImageKinds[Ext] }
    table.insert(t.Images, Image)
-   if Ext == "eps" or Ext == "ps" then
+   if Image.kind then
       -- with format "roff" the converted images are kept next to the roff
       -- file, because the roff file refers to them, otherwise they are
       -- temporary files
@@ -846,10 +891,8 @@ function funcs.render(t) -- <<<
       h:close()
       if img.pdf then
          if Format == "pdf" then table.insert(TmpFiles, img.pdf) end
-         local Call = string.format("ps2pdf -dEPSCrop %s %s > /dev/null 2>&1", shellquote(img.file), shellquote(img.pdf))
-         if not execute(Call) then
-            return finish(false, "lroff error: could not convert image '" .. img.file .. "' to PDF (is ghostscript installed?)\n")
-         end
+         local ok, message = convert_image(img)
+         if not ok then return finish(false, message) end
       end
    end
 

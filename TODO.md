@@ -8,7 +8,6 @@
 
 - rule checks: option to treat lroff warnings as errors (`render()` returns `false`)
 - same and next,prev level heading functions ???
-- `image()`: automatic conversion of other image formats (PNG, JPG, ...), e.g. with ImageMagick
 - `math()`: also test eqn2graph and insert the result as image
 - `.P1` is not supported yet
 - `$(YR)` and `$(DW)` always use today's date, also when another document date is set with `setdate()`

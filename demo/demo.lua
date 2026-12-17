@@ -435,6 +435,12 @@ d:paragraph [[Expected: the image is 1 inch (2.54 cm) high, with the same propor
 
 d:image("helloworld.eps", {height="1i"})
 
+d:heading2 "PNG Image"
+
+d:paragraph [[Expected: the same image as above, 1 inch high, but from the file helloworld.png. It is converted to PDF with ImageMagick, GraphicsMagick or, on macOS, sips.]]
+
+d:image("helloworld.png", {height="1i"})
+
 d:heading2 "Fill Color"
 
 d:paragraph [[Expected: the first ellipse is lime. The second ellipse is lime too, not pink, because setfillcolor() with a text restores the previous fill color after the text. The third ellipse is black, because nofillcolor() switches back to the default color.]]
