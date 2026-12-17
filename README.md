@@ -100,8 +100,13 @@ Text given to `paragraph()`, `fparagraph()`, `hparagraph()`, `quote()`,
 | `#colorname(text)`    | colored text, e.g. `#red(warning)`; any predefined or defined color |
 | `$(DY)`               | the document date, see `date()` and `setdate()`                     |
 | `$(MO)`               | the current month name                                              |
+| `$(YR)`               | the current year                                                    |
+| `$(DW)`               | the current day of the week                                         |
+| `$(TN)`               | the title, see `title()`                                            |
+| `$(AN)`               | the authors, separated by commas, see `author()`                    |
 
-Styles can be combined, e.g. `#red(!bo(text))` or `!bo(#red(text))`.
+Styles can be combined, e.g. `#red(!bo(text))` or `!bo(#red(text))`. Any other
+`$(...)`, like `$(5)`, is printed as typed.
 
 
 ## Functions Overview
@@ -148,7 +153,7 @@ Arguments in `[ ]` are optional. The suffix of an argument name tells its type: 
 | 🟢⚪️⚪️  | `code(code_s)`                                     | `.KS / .KE`, `.B1 / .B2`   | Source code in a box, every line kept as it is                                                                |
 | 🟢⚪️⚪️  | `image(file_s [, cfg_t])`                          | `.PDFPIC`                  | Image. PDF files are embedded directly, EPS/PS files are converted to PDF first. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation like `"3c"`), `width`, `height` (only together with `width`). A missing or unconvertible image is reported by `render()` |
 | 🟢⚪️⚪️  | `math(eqn_s [, cfg_t])`                            | `.EQ / .EN`                | Math formula in _eqn_ syntax. `cfg_t` fields: `align` (`"left"`, `"center"`, `"right"` or an indentation), `label` |
-| 🟢⚪️⚪️  | `table(table_t [, cfg_t])`                         | `.TS / .TE`                | Table from a table of rows. `cfg_t` fields: `options` (_tbl_ options as string or table, default `allbox expand`), `format` (table of _tbl_ format lines, default bold centered first row, then left aligned) |
+| 🟢⚪️⚪️  | `table(table_t [, cfg_t])`                         | `.TS / .TE`                | Table from a table of rows. `cfg_t` fields: `options` (_tbl_ options as string or table, default `allbox`), `format` (table of _tbl_ format lines). With the default options and format the table spans the full width, the first row is bold and centered, the other rows are roman and left aligned |
 | 🟢⚪️⚪️  | `roman(text_s [, post_s [, pre_s]])`               | `.R`                       | Roman (normal) font                                                                                           |
 | 🟢⚪️⚪️  | `bold(text_s [, post_s [, pre_s]])`                | `.B`                       | Bold. `post_s` is appended and `pre_s` prepended in the previous font, without space                          |
 | 🟢⚪️⚪️  | `italic(text_s [, post_s [, pre_s]])`              | `.I`                       | Italic                                                                                                        |
@@ -218,16 +223,4 @@ These colors can be used right away, e.g. `#ocean(text)` or `setcolor "ocean"`.
 
 ## ToDo
 
-- add rule checks, means remember which commands have been set so far and report if mandatory commands are missing
-- same and next,prev level heading functions ???
-- learn about .DS FAM
-- learn about pre and post
-- learn about .NS S
-- Color can also be disabled with the -c command-line option.
-- automatic detection of tbl eqn images drawings graphs chemicals ..., manually turn on in config in case of text() was used
-- custom user cli call
-- option to generate roff file instead of PDF
-- rename `qparagraph()` ???
-- `$(YR)`, `$(DW)`, `$(TN)`, `$(AN)` are mentioned in the code but not defined by groff-ms, they print nothing
-- `!ul()` and `!bx()` still put a space before following punctuation, e.g. "text ,"
-- table columns after the first one look oddly aligned with the default format
+See [TODO.md](TODO.md).

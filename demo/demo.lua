@@ -372,7 +372,7 @@ d:heading2 "Spacing around In-Text Styles"
 
 d:paragraph [[Expected: a space after every superscript and subscript, and no space before commas, periods or semicolons.]]
 
-d:paragraph [[x!sp(2) + y!sp(2) = z!sp(2) and H!sb(2)O is water. Words in !bo(bold), !it(italic), !bi(bold italic), !mo(mono). Text can be !l1(larger); or !s1(smaller).]]
+d:paragraph [[x!sp(2) + y!sp(2) = z!sp(2) and H!sb(2)O is water. Words in !bo(bold), !it(italic), !bi(bold italic), !mo(mono). Text can be !l1(larger); or !s1(smaller). Also !ul(underlined), !bx(boxed); and !ul(again).]]
 
 d:heading2 "Source Code"
 
@@ -401,9 +401,24 @@ d:blist
    [[item with "quotes" and !bo(bold)]],
 }
 
+d:heading2 "Number Lists with Leading Zeros"
+
+d:paragraph [[Expected: the first list is numbered 1) to 9) without leading zeros, and its sub list 1) to 2). The second list is numbered 01) to 10).]]
+
+d:Dlist
+{
+   "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+   { "sub one", "sub two" },
+}
+
+d:Dlist
+{
+   "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+}
+
 d:heading2 "Tables"
 
-d:paragraph [[Expected: every cell in the left column shows exactly what the right column describes.]]
+d:paragraph [[Expected: every cell in the left column shows exactly what the right column describes. The table spans the full width, and the text of every cell starts right at the left border of its cell.]]
 
 d:table
 {
@@ -425,9 +440,25 @@ d:raw "\n.sp 0.3i\n\\D'E 0.8i 0.4i'\n.sp 0.3i"
 d:nofillcolor()
 d:raw "\n.sp 0.3i\n\\D'E 0.8i 0.4i'\n.sp 0.3i"
 
+d:heading2 "Date and Document Strings"
+
+d:paragraph [[Expected: each value after the colon is filled in, and the last item is printed as typed.]]
+
+d:blist
+{
+   "date: $(DY)",
+   "month: $(MO)",
+   "year: $(YR)",
+   "weekday: $(DW)",
+   "title: $(TN)",
+   "author: $(AN)",
+   "not a known name, stays as typed: $(5) and $(XY)",
+}
+
 d:subheading "Annex"
 
 d:paragraph [[The document date is $(DY).]]
+
 
 local ok, msg = d:render() -- create PDF
 

@@ -189,7 +189,6 @@ end -- >>>
 -- in-text formatting <<<
 -- Inline styles use roff escapes instead of macros, so they do not start a new
 -- line and the spaces and punctuation around them stay as they are.
--- Underline and box need macros, they are put on their own lines.
 local StyleFuncs =
 {
    ['bo'] = function(s) return string.format('\\f[B]%s\\f[P]', s) end,
@@ -204,13 +203,27 @@ local StyleFuncs =
    ['s1'] = function(s) return string.format('\\s[-2]%s\\s[+2]', s) end,
    ['s2'] = function(s) return string.format('\\s[-4]%s\\s[+4]', s) end,
    ['s3'] = function(s) return string.format('\\s[-6]%s\\s[+6]', s) end,
+   ['ul'] = function(s) return string.format('\\*[lroff*ul "%s"]', s) end, -- strings defined in lroff.new()
+   ['bx'] = function(s) return string.format('\\*[lroff*bx "%s"]', s) end,
 }
 
-local BlockStyleFuncs = -- these need their own line, surrounding spaces are dropped
-{
-   ['ul'] = function(s) return string.format("\n.UL %s\n", quoted(s)) end,
-   ['bx'] = function(s) return string.format("\n.BX %s\n", quoted(s)) end,
-}
+-- inline versions of the ms macros .UL and .BX, as strings with argument,
+-- so that they can be used within a line like the other in-text styles
+local Preamble = [==[
+.ds lroff*ul \Z'\\$1'\v'.25m'\D'l \w'\\$1'u 0'\v'-.25m'
+.ds YR \n[year]
+.ds lroff*dw1 Sunday
+.ds lroff*dw2 Monday
+.ds lroff*dw3 Tuesday
+.ds lroff*dw4 Wednesday
+.ds lroff*dw5 Thursday
+.ds lroff*dw6 Friday
+.ds lroff*dw7 Saturday
+.ds DW \*[lroff*dw\n[dw]]
+.ds TN
+.ds AN
+.ds lroff*bx \Z'\v'.25m'\D'l 0 -1m'\D'l \w'\\$1'u+.4m 0'\D'l 0 1m'\D'l -\w'\\$1'u-.4m 0''\Z'\h'.2m'\\$1'\h'\w'\\$1'u+.4m'
+]==] -- [==[ because the text contains ]]
 
 local function stylize(s) -- expects escaped text
    local S = string.gsub(s, '(%s*)(!%w%w%b())(%s*)',
@@ -218,8 +231,6 @@ local function stylize(s) -- expects escaped text
       local f = b:sub(2,3)                     --!bo(xx) -> 5,-2 get xx
       if StyleFuncs[f] then
          return a .. StyleFuncs[f](b:sub(5,-2)) .. c
-      elseif BlockStyleFuncs[f] then
-         return BlockStyleFuncs[f](b:sub(5,-2))
       end
       return a..b..c
    end)
@@ -233,18 +244,20 @@ end
 -- >>>
 
 -- in-text string registers <<<
+-- $(XX) is replaced by the groff string XX, only for the names below, any other
+-- $(...) stays as it is, so that e.g. "costs $(5)" is not changed
+--   DY → document date, see date() and setdate()   (defined by ms)
+--   MO → month name                                 (defined by ms)
+--   YR → year                                       (defined in Preamble)
+--   DW → day of week                                (defined in Preamble)
+--   TN → title                                      (defined by title())
+--   AN → author names                               (defined by author())
+local Registers = { DY=true, MO=true, YR=true, DW=true, TN=true, AN=true }
+
 local function replace(s)
--- DY → document date
--- MO → month
--- YR → year
--- DW → day of week
--- TN → title name
--- AN → author name               -- $(xx) -> 3,-2 get xx
-   local S = string.gsub(s, '(%s*)($%b())(%s*)',
-   function(a,b,c)
-      return a.."\\*["..b:sub(3,4).."]"..c
-   end)
-   return S
+   return (string.gsub(s, '%$%((%u%u)%)', function(name)
+      if Registers[name] then return "\\*[" .. name .. "]" end
+   end))
 end -- >>>
 
 -- full processing of user text: escaping, in-text styling, string registers
@@ -265,10 +278,14 @@ function funcs.report(t, suppress) -- <<<
 end -- >>>
 
 function funcs.title(t, s) -- <<<
+   table.insert(t.Lines, string.format('\n.ds TN "%s', (escape(s):gsub("\n", " ")))) -- for $(TN)
    table.insert(t.Lines, string.format("\n.TL\n%s\n", escape(s)))
 end -- >>>
 
 function funcs.author(t, s) -- <<<
+   t.Authors = t.Authors or {}
+   table.insert(t.Authors, (escape(s):gsub("\n", " ")))
+   table.insert(t.Lines, string.format('\n.ds AN "%s', table.concat(t.Authors, ", "))) -- for $(AN)
    table.insert(t.Lines, string.format("\n.AU\n%s\n", escape(s)))
 end -- >>>
 
@@ -311,78 +328,17 @@ end -- >>>
 
 function funcs.heading(t, s, level) -- <<<
    if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH %s\n.XN %s\n", level and level or "", quoted(escape(s))))
+      table.insert(t.Lines, string.format("\n.NH %s\n.XN %s\n", level or "", quoted(escape(s))))
    else
-      table.insert(t.Lines, string.format("\n.NH %s\n%s\n", level and level or "", escape(s)))
+      table.insert(t.Lines, string.format("\n.NH %s\n%s\n", level or "", escape(s)))
    end
-end
+end -- >>>
 
--- heading functions for each level for convenience <<<
-function funcs.heading1(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 1\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 1\n%s\n", escape(s)))
-   end
-end -- >>>
-function funcs.heading2(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 2\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 2\n%s\n", escape(s)))
-   end
-end -- >>>
-function funcs.heading3(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 3\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 3\n%s\n", escape(s)))
-   end
-end -- >>>
-function funcs.heading4(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 4\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 4\n%s\n", escape(s)))
-   end
-end -- >>>
-function funcs.heading5(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 5\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 5\n%s\n", escape(s)))
-   end
-end -- >>>
-function funcs.heading6(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 6\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 6\n%s\n", escape(s)))
-   end
-end -- >>>
-function funcs.heading7(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 7\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 7\n%s\n", escape(s)))
-   end
-end -- >>>
-function funcs.heading8(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 8\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 8\n%s\n", escape(s)))
-   end
-end -- >>>
-function funcs.heading9(t, s) -- <<<
-   if t.Config.toc then
-      table.insert(t.Lines, string.format("\n.NH 9\n.XN %s\n", quoted(escape(s))))
-   else
-      table.insert(t.Lines, string.format("\n.NH 9\n%s\n", escape(s)))
-   end
-end -- >>>
--- >>>
--- >>>
+-- heading1() to heading9(), so that the level can be chosen without
+-- parentheses, e.g. d:heading2 "Text", which is not possible with heading()
+for level = 1, 9 do
+   funcs["heading" .. level] = function(t, s) return funcs.heading(t, s, level) end
+end
 
 function funcs.subheading(t, s) -- <<<
    table.insert(t.Lines, string.format("\n.SH\n%s\n", escape(s)))
@@ -468,9 +424,13 @@ local function flist_helper(t, list, format) -- <<<
    local fmt = format
    local num = 0
    if format == "0" then
-      -- TODO if I want to improve then I should not use #list but only count
-      --      the number of string entries, means excluding the table entries
-      fmt = string.rep("0", string.len(tostring(#list)))
+      -- pad with zeros to the width of the highest number, only string
+      -- entries are numbered, sub lists (tables) are not counted
+      local count = 0
+      for _,v in ipairs(list) do
+         if type(v) == "string" then count = count + 1 end
+      end
+      fmt = string.rep("0", string.len(tostring(count)))
    end
    for i,v in ipairs(list) do
       if type(v) == "string" then
@@ -607,7 +567,10 @@ function funcs.table(t, tab, cfg) -- <<<
       table.insert(t.Lines, string.format("\n%s", Options))
       ColSep = string.match(Options, "tab%((.)%)")
    else
-      table.insert(t.Lines, "\nallbox expand;") -- default options
+      -- default options; "expand" is not used, because tbl puts the extra width
+      -- between the columns, which shifts the text away from the cell borders,
+      -- the full width comes from the x column modifier in the default format
+      table.insert(t.Lines, "\nallbox;")
    end
 
    if not ColSep then
@@ -619,7 +582,13 @@ function funcs.table(t, tab, cfg) -- <<<
       for r,row in ipairs(tab) do
          MaxCol = math.max(MaxCol, #row)
       end
-      Format = string.rep("cb", MaxCol, " ") .. "\n" .. string.rep("l", MaxCol, " ") .. "."
+      -- x = column gets a share of the full line width, only for the default
+      -- options, because tbl does not allow x together with the expand option
+      local x = Options and "" or "x"
+      -- fR = roman font for the body, otherwise it inherits the current font,
+      -- e.g. bold when the table follows a heading directly; the space before
+      -- the period keeps tbl from reading "R." as a two letter font name
+      Format = string.rep("cb" .. x, MaxCol, " ") .. "\n" .. string.rep("l" .. x .. "fR", MaxCol, " ") .. " ."
    end
    table.insert(t.Lines, string.format("\n%s", Format))
 
@@ -778,6 +747,7 @@ function lroff.new(cfg) -- <<<
    for i,v in pairs(color) do
       table.insert(Doc.Lines, string.format("\n.defcolor %s rgb %s", i, v))
    end
+   table.insert(Doc.Lines, "\n" .. (Preamble:gsub("\n$", ""))) -- no empty line, it would start the first page
 
    return Doc
 end -- >>>
