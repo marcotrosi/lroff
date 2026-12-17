@@ -262,7 +262,7 @@ function printHelloWorld()
 
 d:heading2 "Images"
 
-d:image("helloworld.eps", {width="3i", align="3cm"})
+d:image("helloworld.eps", {width="3i", align="3c"})
 
 d:heading2 "Math"
 
@@ -346,7 +346,9 @@ d:subheading "Annex"
 
 d:paragraph [[The document date is $(DY).]]
 
-d:render() -- create PDF
+local ok, msg = d:render() -- create PDF
 
-os.exit(0)
+if msg and msg ~= "" then io.stderr:write(msg) end -- errors or groff warnings
+
+os.exit(ok and 0 or 1)
 

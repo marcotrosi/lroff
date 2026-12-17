@@ -82,6 +82,26 @@ local color = -- <<<
     ["grey"]         = "#7F7F7F",
 } -- >>>
 
+-- supporting functions <<<
+local function shellquote(s) -- wrap a string in single quotes for the shell
+   return "'" .. (tostring(s):gsub("'", [['\'']])) .. "'"
+end
+
+local function execute(cmd) -- run a shell command, return true on success (Lua 5.1 - 5.5)
+   local a, _, code = os.execute(cmd)
+   if type(a) == "number" then return a == 0, a end -- Lua 5.1 / LuaJIT
+   return a == true, code
+end
+
+local function readfile(path) -- return file content or empty string
+   local h = io.open(path, "r")
+   if not h then return "" end
+   local content = h:read("*a")
+   h:close()
+   return content
+end
+-- >>>
+
 function funcs.roman(t, s, post, pre) -- <<<
    table.insert(t.Lines, string.format("\n.R %q %q %q", s or "", post or "", pre or ""))
 end -- >>>
@@ -483,7 +503,27 @@ function funcs.image(t, s, cfg) -- TODO automatic conversion on non-eps files us
          Height = cfg.height or ""
       end
    end
-   table.insert(t.Lines, string.format("\n.PSPIC %s %s %s %s\n", Alignment, s or "", Width, Height))
+
+   -- groff -Tpdf can only embed PDF images, so convert EPS/PS files with ghostscript
+   local File = s or ""
+   local Ext  = string.lower(string.match(File, "%.(%w+)$") or "")
+   if Ext == "eps" or Ext == "ps" then
+      t.ImageCount = (t.ImageCount or 0) + 1
+      local PdfFile = string.format("%s.img%d.pdf", t.Config.tmpfile, t.ImageCount)
+      local h = io.open(File, "r")
+      if not h then
+         return false, "lroff error: image file '" .. File .. "' not found\n"
+      end
+      h:close()
+      local Call = string.format("ps2pdf -dEPSCrop %s %s > /dev/null 2>&1", shellquote(File), shellquote(PdfFile))
+      if not execute(Call) then
+         return false, "lroff error: could not convert image '" .. File .. "' to PDF (is ghostscript installed?)\n"
+      end
+      File = PdfFile
+   end
+
+   table.insert(t.Lines, string.format("\n.PDFPIC %s %s %s %s\n", Alignment, File, Width or "", Height or ""))
+   return true
 end -- >>>
 
 function funcs.math(t, s, cfg) -- TODO also test eqn2graph and insert image <<<
@@ -607,12 +647,10 @@ function funcs.render(t) -- <<<
       table.insert(t.Lines, "\n.TC\n")
    end
 
-   local TmpFile_h = io.open(t.Config.tmpfile, "w")
+   local TmpFile_h, err = io.open(t.Config.tmpfile, "w")
 
    if not TmpFile_h then
-      -- io.stderr:write("lroff error: could not open lroff temporary file '" .. TmpFile_s .. "' for writing\n")
-      local message = "lroff error: could not open lroff temporary file '" .. TmpFile_s .. "' for writing\n"
-      return false, message
+      return false, "lroff error: could not open lroff temporary file '" .. t.Config.tmpfile .. "' for writing: " .. tostring(err) .. "\n"
    end
 
    for _,l in ipairs(t.Lines) do
@@ -620,8 +658,19 @@ function funcs.render(t) -- <<<
    end
    TmpFile_h:close()
 
-   local Call = string.format('pdfroff -e -t -p -G -ms --pdf-output="%s" "%s"', t.Config.output, t.Config.tmpfile) -- TODO check if it makes more sense to add -e -t only when eqn and tbl is really needed
-   local status,code,signal,stdout,stderr = run(Call) -- TODO add run as supporting function
+   -- -U (unsafe mode) is needed by .PDFPIC, which calls pdfinfo to get the image size
+   -- TODO check if it makes more sense to add -e -t -p -G only when eqn, tbl, pic and grap are really needed
+   local ErrFile = t.Config.tmpfile .. ".err"
+   local Call = string.format("{ groff -Tpdf -U -ms -e -t -p -G %s > %s; } 2> %s",
+      shellquote(t.Config.tmpfile), shellquote(t.Config.output), shellquote(ErrFile))
+   local ok = execute(Call)
+   local Messages = readfile(ErrFile)
+   os.remove(ErrFile)
+
+   if not ok then
+      return false, "lroff error: groff failed:\n" .. Messages
+   end
+   return true, Messages -- Messages may contain groff warnings
 end -- >>>
 
 function lroff.new(cfg) -- <<<

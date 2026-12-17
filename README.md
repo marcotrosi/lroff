@@ -4,8 +4,9 @@ A simple Lua lib to create PDFs using `groff -ms`.
 
 ## Dependencies
 
-- groff
-- grap
+- groff (1.23 or newer, uses `groff -Tpdf`)
+- grap (for graphs)
+- ghostscript (for EPS/PS images, they are converted to PDF with `ps2pdf`)
 
 ## Background
 
@@ -64,7 +65,7 @@ os.exit(0)
 | Support | Function                                           | Macro                      | Description                                                                                                   |
 |---------|----------------------------------------------------|----------------------------|---------------------------------------------------------------------------------------------------------------|
 | 🟢⚪️⚪️  | `new(cfg)`                                         |                            | Create a new document                                                                                         |
-| 🟢⚪️⚪️  | `render()`                                         |                            | Render document                                                                                               |
+| 🟢⚪️⚪️  | `render()`                                         |                            | Render document, returns `true` (plus groff warnings) or `false` and an error message                         |
 | 🟢⚪️⚪️  | `raw(s)`                                           | `any text`                 | Raw roff text, when a command you need is not yet implemented, to write actual groff-ms code                  |
 | 🟢⚪️⚪️  | `text(s)`                                          | `any text`                 | For any text, in-text styling and macro insertion are applied                                                 |
 | 🟢⚪️⚪️  | `report(s)`                                        | `.RP [no]`                 |                                                                                                               |
@@ -94,7 +95,7 @@ os.exit(0)
 | 🟢⚪️⚪️  | `dlist(lists_t)`                                   | `.RS / .RE, .IP`           | Numbered list with parentheses                                                                                |
 | 🟢⚪️⚪️  | `Dlist(lists_t)`                                   | `.RS / .RE, .IP`           | Numbered list with parentheses                                                                                |
 | 🟢⚪️⚪️  | `code(text_s)`                                     | `.KS / .KE`                | Source Code                                                                                                   |
-| 🟢⚪️⚪️  | `image(file_s, conf_t)`                            | `.PSPIC`                   | Images                                                                                                        |
+| 🟢⚪️⚪️  | `image(file_s, conf_t)`                            | `.PDFPIC`                  | Images, PDF files are embedded directly, EPS/PS files are converted to PDF first                              |
 | 🟢⚪️⚪️  | `math(text_s, conf_t)`                             | `.EQ / .EN`                | Math                                                                                                          |
 | 🟢⚪️⚪️  | `table(table_t, conf_t)`                           | `.TS / .TE`                | Tables                                                                                                        |
 | 🟢⚪️⚪️  | `roman()`                                          | `.B`                       | Bold                                                                                                          |
