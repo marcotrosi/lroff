@@ -332,6 +332,34 @@ local Out = run(Text:match("with: ([^\n]*)") or "false")
 check("the command in the roff file creates the PDF", contains(readfile(Pdf), "%PDF") and Out == "", Out)
 -- >>>
 
+section "header and footer" -- <<<
+
+local function pages(d) -- a document with two pages
+   d:title "My Title"
+   d:paragraph "Text on page one."
+   d:newpage()
+   d:paragraph "Text on page two."
+end
+
+Seen = visible(pages)
+check("default: page number in the header, not on page 1", contains(Seen, "-2-") and not contains(Seen, "-1-"), "page shows: " .. Seen)
+
+Seen = visible(pages, { header = { left = T, right = "!bo(bold) $(TN)" }, footer = { center = "Page $(PN)" } })
+check("header: text as typed, styles and $(TN), the center keeps the page number", contains(Seen, T .. " -2- bold My Title"), "page shows: " .. Seen)
+check("footer: $(PN) is the number of each page", contains(Seen, "Page 1") and contains(Seen, "Page 2"), "page shows: " .. Seen)
+
+Seen = visible(pages, { header = { center = "" } })
+check("header center \"\" removes the page number", not contains(Seen, "-2-"), "page shows: " .. Seen)
+
+Seen = visible(pages, { header = { center = "- $(PN) -" }, firstpageheader = true })
+check("firstpageheader: the header also on page 1", contains(Seen, "- 1 -") and contains(Seen, "- 2 -"), "page shows: " .. Seen)
+
+local Text, ok, msg = roff(function(d) d:report(); pages(d) end, { header = { left = "L", right = "R" }, firstpageheader = true })
+check("with report(): no warnings", ok and msg == "", msg)
+Seen = visible(function(d) d:report(); pages(d) end, { header = { left = "L", right = "R" }, firstpageheader = true })
+check("with report(): the header on the first page after the cover", contains(Seen, "L -1- R") and contains(Seen, "L -2- R"), "page shows: " .. Seen)
+-- >>>
+
 section "errors" -- <<<
 
 ok, msg = pdf(function(d) d:paragraph "x" end, { format = "html" })
@@ -407,7 +435,13 @@ print(string.format("\n%d checks passed, %d failed", Passed, Failed))
 
 print("\n== visual checks: see test.pdf")
 
-local d = l.new({toc=true, output="test.pdf"}) -- toc for the heading test
+local d = l.new({
+   toc    = true, -- for the heading test
+   output = "test.pdf",
+   header = { left = "lroff Test Cases", right = "$(DY)" },
+   footer = { center = "Page $(PN)" },
+   firstpageheader = true,
+})
 
 d:report() -- tests the cover page, must come first
 
@@ -416,6 +450,10 @@ d:title "lroff Test Cases"
 d:author "Marco Trosi"
 
 d:abstract "Every test says what you should see. If the output differs, something is broken."
+
+d:heading1 "Header and Footer"
+
+d:paragraph [[Expected: the cover page has no header and footer. Every other page, also page 1, has "lroff Test Cases" at the top left, the page number at the top center and today's date at the top right, and "Page" with the page number at the bottom. The pages of the table of contents at the end are numbered i, ii, ...]]
 
 d:heading1 [[Heading with "Quotes" and a \ Backslash]]
 

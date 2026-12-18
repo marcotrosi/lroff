@@ -86,6 +86,9 @@ should see. Its exit code is 1 if a check fails. Run both scripts inside the
 | `paper`   | groff's default, US letter | Paper size, e.g. `"a4"`, `"a5"`, `"letter"`, `"legal"`; an `l` at the end means landscape, e.g. `"a4l"` |
 | `groff`   | `"groff"`      | The groff program, e.g. a full path like `"/opt/groff/bin/groff"` |
 | `groffoptions` | none      | Extra groff options, added to the ones `lroff` uses, see [groff Options](#groff-options) |
+| `header`  | page number in the center | Text at the top of every page, a table with the fields `left`, `center` and `right`, see [Header and Footer](#header-and-footer) |
+| `footer`  | none           | Text at the bottom of every page, a table like `header` |
+| `firstpageheader` | `false` | `true` prints the header also on page 1 (groff's `.P1`) |
 
 
 ### Roff Output
@@ -102,6 +105,30 @@ comment with the command that creates the PDF, e.g.
 
 The command contains only the groff options the document needs, see
 [groff Options](#groff-options).
+
+
+### Header and Footer
+
+Every page has a header and a footer with a left, a center and a right part.
+By default the header shows the page number in the center, except on page 1,
+and the footer is empty. The parts can be set when creating the document:
+
+```lua
+local d = l.new{
+   header = { left = "$(TN)", right = "$(DY)" },  -- the center keeps the page number
+   footer = { center = "Page $(PN)" },
+   firstpageheader = true,                        -- the header also on page 1
+}
+```
+
+A part that is not given keeps its default, `""` removes it, e.g.
+`header = { center = "" }` removes the page number. The parts can contain
+in-text styles and `$(...)` strings, `$(PN)` is the number of each page. A
+cover page from `report()` has no header and footer.
+
+These are configuration options and not functions, because groff's `.P1`
+only works before any text; `lroff` puts all of them at the start of the
+document.
 
 
 ### groff Options
@@ -190,6 +217,7 @@ Text given to `paragraph()`, `fparagraph()`, `hparagraph()`, `quote()`,
 | `$(DW)`               | the current day of the week                                         |
 | `$(TN)`               | the title, see `title()`                                            |
 | `$(AN)`               | the authors, separated by commas, see `author()`                    |
+| `$(PN)`               | the page number, e.g. for `header` and `footer`                     |
 
 Styles can be combined and nested, e.g. `#red(!bo(text))`,
 `!bo(#red(text))` or `!bo(bold !it(italic) bold)`. Unknown styles like
@@ -211,7 +239,6 @@ Arguments in `[ ]` are optional. The suffix of an argument name tells its type: 
 | 🟢⚪️⚪️  | `raw(roff_s)`                                      | any roff code              | Raw roff code, not escaped, for anything `lroff` does not support yet                                         |
 | 🟢⚪️⚪️  | `text(text_s)`                                     |                            | Text on a new line, without starting a new paragraph                                                          |
 | 🟢⚪️⚪️  | `report([no_repeat_b])`                            | `.RP [no]`                 | Report style: title, author, institution, abstract and date go on a separate cover page. They are repeated at the top of page 1, unless `no_repeat_b` is `true`. Must be called before `title()` |
-| ⚪️⚪️🔴  |                                                    | `.P1`                      |                                                                                                               |
 | 🟢⚪️⚪️  | `date([date_s])`                                   | `.DA`                      | Print the date at the bottom of the pages, by default today's date                                            |
 | 🟢⚪️⚪️  | `setdate([date_s])`                                | `.ND`                      | Set the document date without printing it, insert it in text with `$(DY)`                                     |
 | 🟢⚪️⚪️  | `title(title_s)`                                   | `.TL`                      | Document title                                                                                                |

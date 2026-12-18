@@ -218,6 +218,7 @@ local Preamble = [==[
 .ds DW \*[lroff*dw\n[dw]]
 .ds TN
 .ds AN
+.ds PN \\n[%]
 .ds lroff*bx \Z'\v'.25m'\D'l 0 -1m'\D'l \w'\\$1'u+.4m 0'\D'l 0 1m'\D'l -\w'\\$1'u-.4m 0''\Z'\h'.2m'\\$1'\h'\w'\\$1'u+.4m'
 ]==] -- [==[ because the text contains ]]
 
@@ -280,7 +281,8 @@ end
 --   DW → day of week                                (defined in Preamble)
 --   TN → title                                      (defined by title())
 --   AN → author names                               (defined by author())
-local Registers = { DY=true, MO=true, YR=true, DW=true, TN=true, AN=true }
+--   PN → page number                                (defined in Preamble)
+local Registers = { DY=true, MO=true, YR=true, DW=true, TN=true, AN=true, PN=true }
 
 local function replace(s)
    return (string.gsub(s, '%$%((%u%u)%)', function(name)
@@ -986,6 +988,37 @@ function funcs.render(t) -- <<<
    return finish(true, Messages) -- Messages may contain groff warnings
 end -- >>>
 
+-- header and footer <<<
+-- ms prints the strings LH, CH, RH at the top of every page (except page 1,
+-- unless .P1 is used) and LF, CF, RF at the bottom; they are set at the start
+-- of the document by new(), because .P1 only works before any text
+local PageStrings =
+{
+   header = { left = "LH", center = "CH", right = "RH" },
+   footer = { left = "LF", center = "CF", right = "RF" },
+}
+
+local function page_strings(t)
+   if t.Config.firstpageheader then
+      table.insert(t.Lines, "\n.P1")
+   end
+   for _,which in ipairs{ "header", "footer" } do
+      local Parts = t.Config[which]
+      if type(Parts) == "table" then
+         for _,pos in ipairs{ "left", "center", "right" } do
+            if Parts[pos] ~= nil then
+               -- the backslashes are doubled, so that the escapes are
+               -- interpreted when the header is printed, not when the string
+               -- is defined, e.g. $(PN) must give the page number of each page
+               local Text = process(tostring(Parts[pos])):gsub("\n", " "):gsub("\\", "\\\\")
+               table.insert(t.Lines, string.format('\n.ds %s "%s', PageStrings[which][pos], Text))
+            end
+         end
+      end
+   end
+end
+-- >>>
+
 function lroff.new(cfg) -- <<<
 
    local Cfg = cfg or {}
@@ -999,6 +1032,9 @@ function lroff.new(cfg) -- <<<
    Doc.Config.groff   = Cfg.groff   or "groff" -- groff program
    Doc.Config.paper   = Cfg.paper              -- paper size, e.g. "a4", default is groff's (letter)
    Doc.Config.groffoptions = Cfg.groffoptions  -- extra groff options, table or string
+   Doc.Config.header  = Cfg.header             -- { left=, center=, right= }, see page_strings()
+   Doc.Config.footer  = Cfg.footer             -- the same for the footer
+   Doc.Config.firstpageheader = Cfg.firstpageheader or false -- header also on page 1
 
    Doc.Images   = {}
    Doc.Warnings = {}                           -- lroff warnings from the rule checks
@@ -1012,6 +1048,7 @@ function lroff.new(cfg) -- <<<
       table.insert(Doc.Lines, string.format("\n.defcolor %s rgb %s", i, v))
    end
    table.insert(Doc.Lines, "\n" .. (Preamble:gsub("\n$", ""))) -- no empty line, it would start the first page
+   page_strings(Doc)
 
    return Doc
 end -- >>>
