@@ -62,8 +62,14 @@ if msg and msg ~= "" then io.stderr:write(msg) end -- errors or groff warnings
 os.exit(ok and 0 or 1)
 ```
 
-A bigger example showing all features, including a section of test cases, is
-`demo/demo.lua`; its result is `demo/output.pdf`.
+A bigger example showing all features is `demo/demo.lua`; its result is
+`demo/demo.pdf`. The tests are in `demo/test.lua`: first it runs automatic
+checks and prints the results, e.g. that the text of every function reaches
+the page as typed, the rule-check warnings, the groff options and the error
+messages; then it writes `demo/test.pdf`, where every test says what you
+should see. Its exit code is 1 if a check fails. Run both scripts inside the
+`demo` folder, they use the images there; `test.lua` always tests the
+`lroff.lua` of the repository.
 
 
 ## Configuration
@@ -185,8 +191,9 @@ Text given to `paragraph()`, `fparagraph()`, `hparagraph()`, `quote()`,
 | `$(TN)`               | the title, see `title()`                                            |
 | `$(AN)`               | the authors, separated by commas, see `author()`                    |
 
-Styles can be combined, e.g. `#red(!bo(text))` or `!bo(#red(text))`. Any other
-`$(...)`, like `$(5)`, is printed as typed.
+Styles can be combined and nested, e.g. `#red(!bo(text))`,
+`!bo(#red(text))` or `!bo(bold !it(italic) bold)`. Unknown styles like
+`!xx(text)` and any other `$(...)`, like `$(5)`, are printed as typed.
 
 
 ## Functions Overview

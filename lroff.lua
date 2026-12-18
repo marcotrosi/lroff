@@ -191,10 +191,6 @@ end -- >>>
 -- line and the spaces and punctuation around them stay as they are.
 local StyleFuncs =
 {
-   ['bo'] = function(s) return string.format('\\f[B]%s\\f[P]', s) end,
-   ['it'] = function(s) return string.format('\\f[I]%s\\f[P]', s) end,
-   ['bi'] = function(s) return string.format('\\f[BI]%s\\f[P]', s) end,
-   ['mo'] = function(s) return string.format('\\f[CR]%s\\f[P]', s) end, -- CR = Courier Roman
    ['sp'] = function(s) return string.format('\\*{%s\\*}', s) end,
    ['sb'] = function(s) return string.format('\\*<%s\\*>', s) end,
    ['l1'] = function(s) return string.format('\\s[+2]%s\\s[-2]', s) end,
@@ -225,21 +221,53 @@ local Preamble = [==[
 .ds lroff*bx \Z'\v'.25m'\D'l 0 -1m'\D'l \w'\\$1'u+.4m 0'\D'l 0 1m'\D'l -\w'\\$1'u-.4m 0''\Z'\h'.2m'\\$1'\h'\w'\\$1'u+.4m'
 ]==] -- [==[ because the text contains ]]
 
-local function stylize(s) -- expects escaped text
-   local S = string.gsub(s, '(%s*)(!%w%w%b())(%s*)',
-   function(a,b,c)
-      local f = b:sub(2,3)                     --!bo(xx) -> 5,-2 get xx
-      if StyleFuncs[f] then
-         return a .. StyleFuncs[f](b:sub(5,-2)) .. c
+-- fonts of the in-text styles; they are not in StyleFuncs, because nesting
+-- needs special care, see stylize()
+local Fonts = { bo = "B", it = "I", bi = "BI", mo = "CR" } -- CR = Courier Roman
+
+-- \f[P] and \m[] return to the previous font and color, but groff remembers
+-- only one, so a style nested in one of the same kind, e.g. !bo(a !it(b) c),
+-- would restore the wrong font at its end; therefore the outer one is closed
+-- before and opened again after the inner one, so that every switch is a
+-- simple on/off pair: \f[B]a \f[P]\f[I]b\f[P]\f[B] c\f[P]
+local function switch(on, off, outer, Text)
+   if outer then
+      return off .. on .. Text .. off .. outer
+   end
+   return on .. Text .. off
+end
+
+-- styles the escaped text s; font and color are those of the enclosing
+-- styles, nil at the top level
+local stylize
+function stylize(s, font, color)
+   local Out = {}
+   local Pos = 1
+   while true do
+      -- the next style of either kind, the first one wins
+      local s1, e1 = s:find("!%w%w%b()", Pos)
+      local s2, e2 = s:find("#%w+%b()", Pos)
+      if s2 and (not s1 or s2 < s1) then s1, e1 = s2, e2 end
+      if not s1 then break end
+      table.insert(Out, s:sub(Pos, s1 - 1))
+      local Style = s:sub(s1, e1)
+      local Color, CText = Style:match("^#(%w+)%((.*)%)$")
+      local f, FText = Style:match("^!(%w%w)%((.*)%)$")
+      if Color then
+         local Text = stylize(CText, font, Color)
+         table.insert(Out, switch("\\m[" .. Color .. "]", "\\m[]", color and "\\m[" .. color .. "]", Text))
+      elseif Fonts[f] then
+         local Text = stylize(FText, Fonts[f], color)
+         table.insert(Out, switch("\\f[" .. Fonts[f] .. "]", "\\f[P]", font and "\\f[" .. font .. "]", Text))
+      elseif StyleFuncs[f] then
+         table.insert(Out, StyleFuncs[f](stylize(FText, font, color)))
+      else
+         table.insert(Out, Style) -- unknown style, stays as it is
       end
-      return a..b..c
-   end)
-   S = string.gsub(S, '(%s*)(#%w+%b())(%s*)',
-   function(a,b,c)
-      local Color, Text = string.match(b, '^#(%w+)%((.*)%)$')
-      return string.format([[%s\m[%s]%s\m[]%s]], a, Color, Text, c)
-   end)
-   return S
+      Pos = e1 + 1
+   end
+   table.insert(Out, s:sub(Pos))
+   return table.concat(Out)
 end
 -- >>>
 
@@ -260,9 +288,10 @@ local function replace(s)
    end))
 end -- >>>
 
--- full processing of user text: escaping, in-text styling, string registers
-local function process(s)
-   return replace(stylize(escape(s)))
+-- full processing of user text: escaping, in-text styling, string registers;
+-- color is the color the text is written in, if set by lroff, see setcolor()
+local function process(s, color)
+   return replace(stylize(escape(s), nil, color))
 end
 
 function funcs.raw(t, s) -- <<<
@@ -689,7 +718,9 @@ function funcs:setcolor(n, s) -- <<<
    end
 
    if type(s) == "string" then
-      table.insert(self.Lines, string.format("\n.gcolor %s\n%s\n.gcolor\n", n, process(s)))
+      -- .gcolor and the in-text colors share groff's memory of the previous
+      -- color, so in-text colors must know that they are inside of n
+      table.insert(self.Lines, string.format("\n.gcolor %s\n%s\n.gcolor\n", n, process(s, n)))
    else
       table.insert(self.Lines, string.format("\n.gcolor %s\n", n))
    end
