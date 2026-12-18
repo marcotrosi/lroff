@@ -1,3 +1,6 @@
+<img width="2000" height="405" alt="lroff_header" src="https://github.com/user-attachments/assets/2d0cb348-bf09-4777-b7a4-2133cb5235e4" />
+
+
 # lroff
 
 A simple Lua lib to create PDFs using `groff -ms`.
